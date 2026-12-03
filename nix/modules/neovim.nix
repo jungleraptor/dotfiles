@@ -1,5 +1,7 @@
 { pkgs, editorPkgs, ... }:
 {
+  xdg.configFile."nvim/lua/dotfiles/python.lua".source = ../../nvim/lsp-monorepo.lua;
+
   programs.neovim = {
     enable = true;
     package = editorPkgs.neovim-unwrapped;

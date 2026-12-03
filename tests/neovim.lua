@@ -32,6 +32,25 @@ local ok, err = pcall(function()
     assert(config.autostart == (vim.fn.executable(executable) == 1),
       name .. ' should only autostart when its executable is available')
   end
+  assert(vim.fn.filereadable(vim.fn.stdpath('config') .. '/lua/dotfiles/python.lua') == 1,
+    'Home Manager did not install the Python worktree helper')
+  assert(configs.pyright.manager.config.on_new_config == require('dotfiles.python').pyright.on_new_config,
+    'Python worktree defaults must load without lsp-local.lua')
+
+  -- First-party Python sources outside lib/project must resolve without wheels.
+  local checkout = vim.fn.tempname()
+  local package_root = checkout .. '/model-runner/torch-bst-api'
+  vim.fn.mkdir(checkout .. '/oaipackaging/oaipkg', 'p')
+  vim.fn.mkdir(package_root .. '/torch_bst_api/jit', 'p')
+  vim.fn.writefile({ 'gitdir: /unused/worktree-metadata' }, checkout .. '/.git')
+  vim.fn.writefile({ '[project]', 'name = "torch-bst-api"', '[tool.oaipkg]' },
+    package_root .. '/pyproject.toml')
+  local python_config = { settings = { python = { analysis = {} } } }
+  configs.pyright.manager.config.on_new_config(python_config, package_root)
+  local found_package = vim.tbl_contains(python_config.settings.python.analysis.extraPaths, package_root)
+  vim.fn.delete(checkout, 'rf')
+  assert(found_package, 'model-runner sources must resolve without installing a wheel')
+
   local buffer = vim.api.nvim_create_buf(false, true)
   configs.pyright.manager.config.on_attach({
     supports_method = function(_, method)

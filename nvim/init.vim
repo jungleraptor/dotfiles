@@ -208,6 +208,9 @@ local servers = {
   lua_ls = { cmd = { 'lua-language-server' } },
 }
 
+-- Home Manager installs the worktree-aware Python defaults on every machine.
+servers = vim.tbl_deep_extend('force', servers, require('dotfiles.python'))
+
 -- Optional machine/project overrides, evaluated at runtime, outside the store.
 -- Return a table keyed by server name, e.g. { clangd = { cmd = { ... } } }.
 local local_config = vim.fn.stdpath('config') .. '/lsp-local.lua'

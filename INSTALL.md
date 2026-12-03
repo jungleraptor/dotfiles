@@ -363,6 +363,27 @@ return {
 }
 ```
 
+Home Manager automatically installs the Python worktree helper from
+`nvim/lsp-monorepo.lua` as `~/.config/nvim/lua/dotfiles/python.lua`. Neovim loads
+it before `lsp-local.lua`, so local overrides still take precedence. Run
+`just refresh` and restart Neovim after changing the helper. The normal bootstrap
+and refresh workflows restore it after pod recreation; no manual symlink is needed.
+The helper selects the nearest ancestor `.venv/bin/python`, stopping at the
+checkout's `.git` file or directory. In oaipkg checkouts it also discovers source
+roots from the available `lib`, `project`, `model-runner`, `api`, and `oaipackaging` manifests,
+including `src` layouts. All paths come from the file's own checkout, so sibling
+worktrees remain independent even when you open them from an unrelated directory.
+Project Pyright settings and open-file diagnostics still apply.
+
+Source paths let Pyright navigate first-party code without installing or building
+it; they do not provide third-party dependencies or native extensions. Install
+those through the project's documented `oaipkg installoai PROJECT` or
+`applied pkg install PROJECT` workflow in its environment when needed. Opening
+Neovim does not trigger oaipkg bootstrap or missing-package repair.
+Use `:LspInfo` to inspect the attached server and project root, and
+`:lua print(vim.inspect(vim.lsp.get_clients({bufnr=0})[1].config.settings.python))`
+to inspect the interpreter and source paths.
+
 Neovim settings stay in `nvim/init.vim` and `vimrc`; plugin and parser lists live
 in `nix/modules/neovim.nix`. Rebuild/switch after editing managed files. Parser
 installation is disabled at runtime because Nix supplies the compiled parsers.

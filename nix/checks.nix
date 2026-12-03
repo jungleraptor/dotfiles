@@ -24,6 +24,8 @@ in
     export NVIM_LOG_FILE="$TMPDIR/nvim.log"
     mkdir -p "$XDG_CONFIG_HOME/nvim" "$XDG_DATA_HOME/nvim/site/pack"
     ln -s ${cfg.xdg.configFile."nvim/init.lua".source} "$XDG_CONFIG_HOME/nvim/init.lua"
+    mkdir -p "$XDG_CONFIG_HOME/nvim/lua/dotfiles"
+    ln -s ${cfg.xdg.configFile."nvim/lua/dotfiles/python.lua".source} "$XDG_CONFIG_HOME/nvim/lua/dotfiles/python.lua"
     ln -s ${cfg.xdg.dataFile."nvim/site/pack/hm".source} "$XDG_DATA_HOME/nvim/site/pack/hm"
     ${cfg.programs.neovim.finalPackage}/bin/nvim --headless -i NONE -c "luafile ${../tests/neovim.lua}"
     touch "$out"
