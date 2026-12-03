@@ -58,12 +58,12 @@ Mac online, and source builds can still need network access. The relay only
 serves Nix binary cache requests, so installer and flake source downloads still
 need their usual access.
 
-When migrating, run `just refresh` on the Mac and on Brix with this checkout.
+When migrating, run `just switch` on the Mac and on Brix with this checkout.
 The Mac switch retires the Applied SSH and certificate jobs. The Brix switch
 removes the old managed Supervisor tunnel, freeing port 8502 if it was still
 occupied. Allow the Mac a moment to reconnect. Neither switch deletes cache data.
 The optional `applied` profile now uses ordinary Linux Nix settings. To retire an
-existing installation there, run `just refresh applied` on that host. Remove the
+existing installation there, run `just switch applied` on that host. Remove the
 old `!include /home/dev-user/.config/nix/nix.conf` line from
 `/etc/nix/nix.custom.conf` if present, then run
 `sudo systemctl restart nix-daemon.service` to forget the old upload hook.
@@ -91,8 +91,8 @@ the generation. Subsequent builds use port 8501 as usual.
 
 Keep the Brix database in `~/code/.nix-cache/ncps`. It holds the local signing
 key pinned in `nix/modules/nix-brix.nix`. If the database was lost, verify the
-replacement key at `http://127.0.0.1:8501/pubkey`, update the pin and refresh
-the profile. Recovery ignores any old `bootstrap/` subdirectory.
+replacement key at `http://127.0.0.1:8501/pubkey`, update the pin and run
+`just switch`. Recovery ignores any old `bootstrap/` subdirectory.
 
 If a Brix checkout fails to build with an unsupported `fsmonitor--daemon.ipc`
 file, Git has put a socket in the directory Nix copies for a `path:` flake.
@@ -366,8 +366,8 @@ return {
 Home Manager automatically installs the Python worktree helper from
 `nvim/lsp-monorepo.lua` as `~/.config/nvim/lua/dotfiles/python.lua`. Neovim loads
 it before `lsp-local.lua`, so local overrides still take precedence. Run
-`just refresh` and restart Neovim after changing the helper. The normal bootstrap
-and refresh workflows restore it after pod recreation; no manual symlink is needed.
+`just switch` and restart Neovim after changing the helper. Bootstrap restores the helper
+after pod recreation.
 The helper selects the nearest ancestor `.venv/bin/python`, stopping at the
 checkout's `.git` file or directory. In oaipkg checkouts it also discovers source
 roots from the available `lib`, `project`, `model-runner`, `api`, and `oaipackaging` manifests,
@@ -396,16 +396,13 @@ test it over your usual SSH connection. macOS uses its native clipboard support.
 
 ## Updates and rollback
 
-Home Manager records the activated flake profile in
-`~/.config/just/config.just`. From this checkout, `just refresh` reuses that
-profile automatically and activates it. Brix builds locally.
+Run `just switch` from this checkout to build and activate the current profile.
+Home Manager saves the profile name in `~/.config/just/config.just`. To select
+a different profile, pass its name explicitly, as in `just switch macbook`.
+A successful switch updates the saved default. Brix builds locally.
 
-Use these recipes after the initial Home Manager installation described above.
-That activation writes the selected profile into the required config file, so
-`just refresh` needs no profile argument. If Home Manager was installed before
-this feature, run the switch command in section 5 once to generate the file.
-Explicit overrides such as `just refresh macbook` remain available; a successful
-activation updates the saved default.
+If the config file is missing, run the Home Manager switch command in section 5
+once to create it.
 
 Update the main tools independently from the compatibility-pinned editor:
 
