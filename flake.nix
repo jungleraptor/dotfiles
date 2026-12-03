@@ -22,7 +22,6 @@
       systems = [
         "aarch64-darwin"
         "x86_64-linux"
-        "aarch64-linux"
       ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
       mkHome =
@@ -50,23 +49,14 @@
           system = "aarch64-darwin";
           profile = ./nix/profiles/macbook.nix;
         };
-        linux-user = {
-          system = "x86_64-linux";
-          profile = ./nix/profiles/linux-user.nix;
-        };
         brix-root = {
           system = "x86_64-linux";
           profile = ./nix/profiles/brix-root.nix;
-        };
-        linux-arm = {
-          system = "aarch64-linux";
-          profile = ./nix/profiles/linux-user.nix;
         };
       };
       homeForSystem = {
         aarch64-darwin = homes.macbook;
         x86_64-linux = homes.brix-root;
-        aarch64-linux = homes.linux-arm;
       };
     in
     {

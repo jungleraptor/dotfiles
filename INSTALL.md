@@ -19,10 +19,15 @@ On a fresh machine, from this checkout:
 ```
 
 This installs Nix if needed, builds the profile, and activates Home Manager.
-The defaults are `macbook` on Apple Silicon macOS, `brix-root` on x86-64 Linux,
-and `linux-arm` on ARM64 Linux. For `brix-root`, start the MacBook relay first.
-Use `./bootstrap --yes` to skip the installer's
-confirmation or pass a profile explicitly. To install only Nix, run `./nix/install`.
+Bootstrap selects the profile for the platform and account. If you pass a
+profile explicitly, it must match. Start the MacBook relay before bootstrapping
+Brix. Use `./bootstrap --yes` to skip the installer's confirmation.
+To install only Nix, run `./nix/install`.
+
+| Profile | System | Account and home | Installation |
+| --- | --- | --- | --- |
+| `macbook` | aarch64-darwin | isaact, `/Users/isaact` | Multi-user with launchd, requires administrator access |
+| `brix-root` | x86_64-linux | root, `/root` | Root in the Brix container, with `--init none` |
 
 ### How Brix gets Nix packages
 
@@ -89,17 +94,7 @@ file, Git has put a socket in the directory Nix copies for a `path:` flake.
 Run `git config --local core.fsmonitor false` and `git fsmonitor--daemon stop`
 in the dotfiles checkout, then retry. This setting affects only this checkout.
 
-### Supported bootstrap targets
-
-| Machine | Installation |
-| --- | --- |
-| Apple Silicon macOS | Multi-user installation with launchd; requires administrator access |
-| x86-64 or ARM64 Linux with systemd | Multi-user installation; requires administrator access |
-| Root Linux container without systemd | Root-only installation with `--init none` |
-
-For non-root Linux without systemd, first arrange an existing Nix installation or
-a writable `/nix` and follow the official [single-user installation instructions](https://nix.dev/manual/nix/stable/installation/installing-binary.html#single-user-installation).
-The bootstrap does not silently select a root-only installation for a non-root account.
+### Loading Nix in a fresh shell
 
 In Bash or Zsh, load the NixOS installer environment into your current shell:
 
@@ -108,8 +103,7 @@ In Bash or Zsh, load the NixOS installer environment into your current shell:
 nix --version
 ```
 
-In Fish, source the adjacent `nix-daemon.fish` file instead. For an upstream
-single-user install, use `~/.nix-profile/etc/profile.d/nix.sh` (or `nix.fish`).
+In Fish, source the adjacent `nix-daemon.fish` file instead.
 Because shell profiles are untouched, repeat this in a fresh shell until you
 choose to add the source line yourself. Home Manager's Fish config loads Nix.
 
@@ -118,18 +112,7 @@ those shells have not sourced Nix yet. Verify `nix --version` after sourcing it.
 
 ## 2. Select and inspect a profile
 
-| Flake profile | System | Default account/home |
-| --- | --- | --- |
-| `brix-root` | x86_64-linux | root, `/root` |
-| `linux-user` | x86_64-linux | isaac, `/home/isaac` |
-| `linux-arm` | aarch64-linux | isaac, `/home/isaac` |
-| `macbook` | aarch64-darwin | isaact, `/Users/isaact` |
-
-The Mac profile is configured for `isaact`. If a Linux devbox uses another login,
-edit both account fields in `nix/profiles/linux-user.nix` to match it. These values
-are explicit configuration, not inferred from the shell running Nix.
-
-On Linux, Fish prefers the OpenAI Git/GitHub wrappers in `/opt/openai/og/bin`,
+On Brix, Fish prefers the OpenAI Git/GitHub wrappers in `/opt/openai/og/bin`,
 then `/opt/openai/native/bin`, ahead of Nix when those directories exist. Other
 Home Manager tools remain available from the Nix profile.
 
@@ -241,8 +224,7 @@ nix run "path:$PWD#home-manager" -- -n switch --flake "path:$PWD#$dotfiles_profi
 nix run "path:$PWD#home-manager" -- switch --flake "path:$PWD#$dotfiles_profile"
 ```
 
-Run activation as the account named by the profile. Use root only for `brix-root`;
-do not use `sudo home-manager switch` for your normal Mac/Linux account.
+Run activation as root on Brix and as `isaact` on the Mac.
 
 After switching, open Fish explicitly:
 
@@ -276,8 +258,8 @@ The `brix-root` profile sets `XDG_DATA_HOME=/root/code/.local/share`, keeping
 Fish history at `/root/code/.local/share/fish/fish_history` on the persistent
 volume. Other apps using XDG data directories also store their data there.
 The Fish launcher sets the variable before Fish starts, because setting it in
-`config.fish` is too late for Fish's own data directory. Other profiles keep
-their default data location. After pod recreation, rerun `./bootstrap` to restore
+`config.fish` is too late for Fish's own data directory. The Mac keeps the
+default data location. After pod recreation, rerun `./bootstrap` to restore
 the packages and configuration; existing data stays on the volume.
 
 ### Buildkite OAuth
@@ -305,15 +287,7 @@ login is needed unless the credentials have expired or been revoked. The wrapper
 also supplies the default organization if the pod's `bk.yaml` has been lost.
 `bk auth logout` removes the persisted login.
 
-Other profiles keep the native credential store (including the macOS keychain).
-On another headless Linux host without a keyring, the temporary alternative is:
-
-```sh
-bk auth login --org openai-mono --scopes "read_only write_builds" --device --credential-store shm
-```
-
-Approve the device code in your browser. Without the Brix path override, the
-in-memory store requires login again after a restart. The Brix wrapper uses the
+The Mac keeps the native keychain. The Brix wrapper uses the
 CLI's `BUILDKITE_CREDENTIAL_STORE=shm` backend with
 `BUILDKITE_CREDENTIAL_STORE_PATH` pointing at the persistent file; these defaults
 can be explicitly overridden in the environment. The token helper uses the same

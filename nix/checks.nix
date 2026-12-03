@@ -10,6 +10,8 @@ in
   } ''
     mkdir tests nix
     cp ${../bootstrap} bootstrap
+    cp ${../nix/host.sh} nix/host.sh
+    cp ${../nix/install} nix/install
     cp ${../nix/recover-brix} nix/recover-brix
     cp ${../tests/bootstrap.py} tests/bootstrap.py
     python3 tests/bootstrap.py

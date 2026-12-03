@@ -1,6 +1,6 @@
 { ... }:
 {
-  # These profiles manage CLI tools only, including containers without systemd.
+  # The Brix container runs without systemd.
   systemd.user.enable = false;
   xdg.configFile."clangd/config.yaml".source = ../../clangd.yaml;
   programs.fish.shellInit = ''

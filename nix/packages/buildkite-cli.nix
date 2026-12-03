@@ -16,11 +16,6 @@ let
       extension = "tar.gz";
       hash = "sha256-75j93MJnlrpAIVS4Ki9zhlZNQAbxD2kWbbLGSgEf9y4=";
     };
-    aarch64-linux = {
-      platform = "linux_arm64";
-      extension = "tar.gz";
-      hash = "sha256-dv+V9DUTOeJphnKCMyOYpcBHJ3uRk+UyLWaZmRlhS3k=";
-    };
     aarch64-darwin = {
       platform = "macOS_arm64";
       extension = "zip";

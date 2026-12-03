@@ -7,8 +7,9 @@ usage() {
 Usage: ./bootstrap [--yes] [profile]
 
 Install Nix, build the profile, and activate Home Manager.
-Default profile: macbook on Apple Silicon macOS, brix-root on x86-64 Linux,
-                 linux-arm on ARM64 Linux.
+The profile is selected automatically. An explicit name must match the host.
+  macbook    Apple Silicon macOS, as isaact
+  brix-root  x86-64 Brix, as root
 --yes  Skip the Nix installer's confirmation.
 
 The brix-root profile requires the MacBook's ncps relay on 127.0.0.1:8502.
@@ -16,28 +17,26 @@ EOF
 }
 
 installer_args=()
-profile=
+requested_profile=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --yes) installer_args=(--yes) ;;
     --help|-h) usage; exit 0 ;;
     -*) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
     *)
-      if [ -n "$profile" ] || [ -z "$1" ]; then
+      if [ -n "$requested_profile" ] || [ -z "$1" ]; then
         echo 'Expected one Home Manager profile.' >&2; exit 2
       fi
-      profile=$1
+      requested_profile=$1
       ;;
   esac
   shift
 done
-if [ -z "$profile" ]; then
-  case "$(uname -s)-$(uname -m)" in
-    Darwin-arm64) profile=macbook ;;
-    Linux-x86_64) profile=brix-root ;;
-    Linux-aarch64|Linux-arm64) profile=linux-arm ;;
-    *) echo 'Unsupported platform; specify a Home Manager profile explicitly.' >&2; exit 2 ;;
-  esac
+source "$repo/nix/host.sh"
+profile=$(host_profile)
+if [ -n "$requested_profile" ] && [ "$requested_profile" != "$profile" ]; then
+  echo "Expected profile '$profile' on this host, got '$requested_profile'." >&2
+  exit 2
 fi
 echo "Bootstrapping Home Manager profile: $profile"
 
@@ -76,8 +75,8 @@ builders =
 max-jobs = 1"
   activation_config=$build_config
 else
-  # Other profiles use their usual substituters to build. Their full closure
-  # is already in the store when activation starts.
+  # The Mac uses its usual substituters to build. The closure is already
+  # in the store when activation starts.
   activation_config="$build_config
 substituters =
 extra-substituters ="

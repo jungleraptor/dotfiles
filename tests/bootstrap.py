@@ -63,6 +63,7 @@ class BootstrapTests(unittest.TestCase):
         for directory in ("nix", "home", "bin", "tmp", "generation"):
             (self.root / directory).mkdir()
         shutil.copy2(REPO / "bootstrap", self.bootstrap)
+        shutil.copy2(REPO / "nix/host.sh", self.root / "nix/host.sh")
         self.pin.write_text(KEY + "\n")
         for name in ("nix/install", "bin/nix", "bin/curl", "bin/brix", "generation/activate"):
             path = self.root / name
@@ -74,6 +75,13 @@ class BootstrapTests(unittest.TestCase):
         shell_env.write_text("""\
 nix() { "$TEST_ROOT/bin/nix" "$@"; }
 curl() { "$TEST_ROOT/bin/curl" "$@"; }
+id() {
+  case "$1" in
+    -u) echo "$TEST_UID" ;;
+    -un) echo "$TEST_USER" ;;
+    *) command id "$@" ;;
+  esac
+}
 uname() {
   case "$1" in
     -s) echo "$TEST_OS" ;;
@@ -85,6 +93,7 @@ uname() {
         self.env = dict(os.environ, HOME=str(self.root / "home"), TMPDIR=str(self.root / "tmp"),
                         PATH=f"{self.root}/bin:{os.environ['PATH']}", BASH_ENV=str(shell_env),
                         TEST_ROOT=str(self.root), TEST_OS="Linux", TEST_ARCH="x86_64",
+                        TEST_UID="0", TEST_USER="root",
                         NIX_CONFIG="""\
 substituters = http://127.0.0.1:8501
 extra-substituters = http://127.0.0.1:8501
@@ -135,7 +144,7 @@ experimental-features = nix-command flakes
             }.items():
                 self.assertEqual(actual.get(key), value, key)
 
-    def test_linux_x86_defaults_to_brix_recovery(self):
+    def test_linux_x86_root_defaults_to_brix_recovery(self):
         self.assert_brix_recovery()
 
     def test_explicit_brix_ignores_old_cache(self):
@@ -169,20 +178,15 @@ experimental-features = nix-command flakes
                 self.invoke(self.bootstrap, failure=failure, status=None)
                 self.assertEqual(self.commands, steps[:steps.index(failure) + 1])
 
-    def test_other_profiles_do_not_need_a_relay_or_signing_key(self):
+    def test_macbook_does_not_need_a_relay_or_signing_key(self):
         self.pin.unlink()
-        self.leave_old_cache()
-        for system, arch, args, profile in (
-            ("Darwin", "arm64", [], "macbook"),
-            ("Linux", "aarch64", [], "linux-arm"),
-            ("Linux", "x86_64", ["linux-user"], "linux-user"),
-        ):
-            with self.subTest(profile=profile):
-                self.env.update(TEST_OS=system, TEST_ARCH=arch)
+        self.env.update(TEST_OS="Darwin", TEST_ARCH="arm64", TEST_UID="501", TEST_USER="isaact")
+        for args in ([], ["macbook"]):
+            with self.subTest(args=args):
                 self.invoke(self.bootstrap, *args, failure="curl")
                 self.assertEqual(self.commands, ["install", "nix", "activate"])
                 _, build, activate = self.events
-                self.assertTrue(any(arg.endswith(f"#homeConfigurations.{profile}.activationPackage")
+                self.assertTrue(any(arg.endswith("#homeConfigurations.macbook.activationPackage")
                                     for arg in build[1]))
                 build_settings = settings(build[2])
                 activation_settings = settings(activate[2])
@@ -191,6 +195,33 @@ experimental-features = nix-command flakes
                 self.assertEqual(activation_settings["post-build-hook"], "")
                 self.assertEqual(activation_settings["substituters"], "")
                 self.assertEqual(activation_settings["extra-substituters"], "")
+
+    def test_unsupported_hosts_and_profiles_stop_before_relay_or_install(self):
+        for system, arch, uid, user, args in (
+            ("Linux", "x86_64", "1000", "isaac", []),
+            ("Linux", "x86_64", "1000", "isaac", ["brix-root"]),
+            ("Linux", "aarch64", "0", "root", []),
+            ("Linux", "arm64", "0", "root", ["brix-root"]),
+            ("Darwin", "x86_64", "501", "isaact", ["macbook"]),
+            ("Darwin", "arm64", "0", "root", []),
+            ("Darwin", "arm64", "502", "other", ["macbook"]),
+            ("Darwin", "arm64", "501", "isaact", ["brix-root"]),
+            ("Linux", "x86_64", "0", "root", ["macbook"]),
+            ("Linux", "x86_64", "0", "root", ["linux-user"]),
+            ("Linux", "x86_64", "0", "root", ["linux-arm"]),
+            ("Linux", "x86_64", "0", "root", ["unknown"]),
+        ):
+            with self.subTest(system=system, arch=arch, user=user, args=args):
+                self.env.update(TEST_OS=system, TEST_ARCH=arch, TEST_UID=uid, TEST_USER=user)
+                result = self.invoke(self.bootstrap, *args, status=2)
+                self.assertTrue(result.stderr.strip())
+                self.assertEqual(self.commands, [])
+
+    def test_standalone_installer_rejects_non_root_linux_before_reusing_nix(self):
+        self.env.update(TEST_UID="1000", TEST_USER="isaac")
+        result = self.invoke(REPO / "nix/install", status=2)
+        self.assertIn("requires root", result.stderr)
+        self.assertEqual(self.commands, [])
 
     def test_usage_does_no_work(self):
         for script in (self.bootstrap, self.recover):

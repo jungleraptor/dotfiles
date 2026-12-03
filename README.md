@@ -1,8 +1,8 @@
 # dotfiles
 
-Portable CLI tools and dotfiles managed by standalone **Home Manager** and Nix
-flakes. macOS uses a normal user account; Linux supports both normal users and
-root-run devboxes without systemd. Homebrew is not required.
+CLI tools and dotfiles managed by standalone **Home Manager** and Nix flakes
+on the Apple Silicon MacBook (`macbook`, as `isaact`) and x86-64 Brix box
+(`brix-root`, as `root`). Homebrew is optional.
 
 Start with [INSTALL.md](INSTALL.md). Installation, building, and activation are
 available separately so you can inspect the result before changing your home directory.

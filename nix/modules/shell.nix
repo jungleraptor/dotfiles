@@ -15,13 +15,7 @@
   programs.fish = {
     enable = true;
     shellInit = lib.mkBefore ''
-      # Support daemon and single-user Nix installations.
-      for nix_init in /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.fish "$HOME/.nix-profile/etc/profile.d/nix.fish"
-        if test -r "$nix_init"
-          source "$nix_init"
-          break
-        end
-      end
+      source /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.fish
       fish_add_path --path --move "$HOME/.nix-profile/bin"
       fish_add_path --path --move "$HOME/.local/bin"
 
