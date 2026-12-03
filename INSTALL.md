@@ -281,6 +281,16 @@ not replace project build systems or install CUDA.
 
 ## Local overrides
 
+### Fish history on Brix
+
+The `brix-root` profile sets `XDG_DATA_HOME=/root/code/.local/share`, keeping
+Fish history at `/root/code/.local/share/fish/fish_history` on the persistent
+volume. Other apps using XDG data directories also store their data there.
+The Fish launcher sets the variable before Fish starts, because setting it in
+`config.fish` is too late for Fish's own data directory. Other profiles keep
+their default data location. After pod recreation, rerun `./bootstrap` to restore
+the packages and configuration; existing data stays on the volume.
+
 ### Buildkite OAuth
 
 Home Manager installs the pinned `bk` CLI, including during bootstrap recovery.

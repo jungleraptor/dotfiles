@@ -13,7 +13,7 @@
     mouse = true;
     prefix = "C-a";
     terminal = "xterm-256color";
-    shell = lib.getExe pkgs.fish;
+    shell = lib.getExe config.programs.fish.package;
     plugins = [
       {
         plugin = pkgs.tmuxPlugins.dracula;
