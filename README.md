@@ -4,8 +4,9 @@ CLI tools and dotfiles managed by standalone **Home Manager** and Nix flakes
 on the Apple Silicon MacBook (`macbook`, as `isaact`) and x86-64 Brix box
 (`brix-root`, as `root`). Homebrew is optional.
 
-Start with [INSTALL.md](INSTALL.md). Installation, building, and activation are
-available separately so you can inspect the result before changing your home directory.
+Run `./bootstrap` for the first install and `just switch` after editing the
+configuration. [INSTALL.md](INSTALL.md) covers setup, previewing changes, and
+rollback. Home Manager installs the editor and tmux plugins.
 
 Brix builds locally. Its persistent ncps cache fetches misses through a read-only
 relay on the MacBook. After a pod restart, keep the Mac online and run
@@ -36,7 +37,3 @@ parsers, without installing development toolchains.
 Git credentials, CUDA, desktop applications, and login-shell selection remain
 machine-owned. Runtime overrides live in `~/.local.fish`,
 `~/.gitconfig.local`, and `~/.config/nvim/lsp-local.lua`.
-
-The old Makefile, Brewfile, and Dotbot installer remain as migration references.
-They are superseded by this workflow; do not run `make` or `./install` to apply
-these Home Manager configs. There is no `PlugInstall`, `TSUpdate`, or TPM step.

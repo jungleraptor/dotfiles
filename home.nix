@@ -16,8 +16,8 @@
   programs.home-manager.enable = true;
   xdg.enable = true;
 
-  # Dotbot linked this whole directory into the checkout. Writing init.lua
-  # through that link would modify the checkout and leave two init files.
+  # Avoid writing init.lua through a directory symlink into the checkout
+  # or leaving Neovim with two conflicting init files.
   home.activation.checkLegacyNeovim = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
     if [ -L ${lib.escapeShellArg "${config.xdg.configHome}/nvim"} ] ||
        [ -e ${lib.escapeShellArg "${config.xdg.configHome}/nvim/init.vim"} ]; then

@@ -21,7 +21,7 @@
       { path = "~/.gitconfig.local"; }
     ];
   };
-  # Own Dotbot's old destination so a stale ~/.gitconfig cannot override HM.
+  # Manage ~/.gitconfig directly so an existing file cannot override these settings.
   home.file.".gitconfig".text = config.xdg.configFile."git/config".text;
   xdg.configFile."git/config".enable = false;
 }

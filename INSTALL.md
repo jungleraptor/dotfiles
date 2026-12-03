@@ -186,37 +186,14 @@ identity, credential helpers, and includes in `~/.gitconfig.local`. Do not overw
 existing local override files. Home Manager does not manage `~/.config/gh` or SSH
 keys, and does not run any authentication setup.
 
-The old Dotbot configuration symlinks the **whole Neovim directory** to this
-checkout. Move that symlink aside before switching; do not copy the new init.lua
-through it. The activation guard also rejects an old init.vim alongside the new
-init.lua. This prevents modifying the checkout or leaving conflicting init files.
+If `~/.config/nvim` is a symlink, move the link itself to a backup before
+switching. Also move aside any existing `~/.config/nvim/init.vim`. Activation
+checks both conditions to avoid writing through a symlink into the checkout
+or leaving Neovim with competing init files.
 
-After inspecting the build, this optional first-migration snippet backs up the
-destinations the new configuration will manage. `mv` moves symlinks themselves,
-preserving the checkout they pointed to. Run this only when you are ready to
-replace those files:
-
-```sh
-dotfiles_backup="$HOME/.local/state/dotfiles-backups/$(date -u +%Y%m%dT%H%M%SZ)-$$"
-mkdir -p "$dotfiles_backup"
-for dotfiles_relative in \
-  .config/nvim .config/fish/config.fish \
-  .config/alacritty/alacritty.toml \
-  .config/starship.toml .gitconfig .config/git/config .tmux.conf \
-  .config/tmux/tmux.conf .vim .vimrc \
-  .config/clangd/config.yaml Library/Preferences/clangd/config.yaml
-do
-  if [ -e "$HOME/$dotfiles_relative" ] || [ -L "$HOME/$dotfiles_relative" ]; then
-    mkdir -p "$(dirname "$dotfiles_backup/$dotfiles_relative")"
-    mv "$HOME/$dotfiles_relative" "$dotfiles_backup/$dotfiles_relative"
-  fi
-done
-printf 'Backup: %s\n' "$dotfiles_backup"
-```
-
-If a destination is managed by the devbox image and cannot be moved, stop and
-adapt that profile's file ownership first. Do not force-overwrite injected config.
-Home Manager refuses unexpected file collisions rather than deleting them.
+For other conflicts, inspect `result/home-files` and back up the files you
+want Home Manager to replace. Preserve settings supplied by the machine
+image. Bootstrap requests timestamped backups for conflicting files.
 
 ## 5. Preview, then switch when ready
 
@@ -387,7 +364,6 @@ home-manager generations
 
 To restore one, run the `activate` script inside its listed store directory:
 `/nix/store/<previous-home-manager-generation>/activate`. This restores managed
-configuration and packages, not application state. For the initial migration
-there is no previous Home Manager generation: keep the backup above so you can
-restore those original files. Avoid deleting old generations or garbage-collecting
-the store until you are happy with the migration.
+configuration and packages. Keep your own backups of application state and
+the original files from the first migration. Wait to garbage-collect the store
+until you have tested the new generation.
