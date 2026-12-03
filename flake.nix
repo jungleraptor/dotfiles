@@ -54,10 +54,6 @@
           system = "x86_64-linux";
           profile = ./nix/profiles/linux-user.nix;
         };
-        applied = {
-          system = "x86_64-linux";
-          profile = ./nix/profiles/applied.nix;
-        };
         brix-root = {
           system = "x86_64-linux";
           profile = ./nix/profiles/brix-root.nix;

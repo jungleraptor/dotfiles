@@ -43,16 +43,6 @@ let
 in
 {
   home.activation.ncps = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-    # Retire only the old Home Manager tunnel. It competes with the Mac
-    # reverse forward for port 8502 and can survive a profile switch.
-    oldTunnel=${supervisor}/conf.d/applied-cache-tunnel.conf
-    case "$(readlink "$oldTunnel" || true)" in
-      /nix/store/*-applied-cache-tunnel-supervisor.conf)
-        run rm "$oldTunnel"
-        run ${supervisorctl} update applied-cache-tunnel
-        ;;
-    esac
-
     run mkdir -p ${data}
     run ln -sfn ${supervisorConfig} ${supervisor}/conf.d/ncps.conf
     run ${supervisorctl} update ncps

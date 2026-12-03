@@ -58,16 +58,6 @@ Mac online, and source builds can still need network access. The relay only
 serves Nix binary cache requests, so installer and flake source downloads still
 need their usual access.
 
-When migrating, run `just switch` on the Mac and on Brix with this checkout.
-The Mac switch retires the Applied SSH and certificate jobs. The Brix switch
-removes the old managed Supervisor tunnel, freeing port 8502 if it was still
-occupied. Allow the Mac a moment to reconnect. Neither switch deletes cache data.
-The optional `applied` profile now uses ordinary Linux Nix settings. To retire an
-existing installation there, run `just switch applied` on that host. Remove the
-old `!include /home/dev-user/.config/nix/nix.conf` line from
-`/etc/nix/nix.custom.conf` if present, then run
-`sudo systemctl restart nix-daemon.service` to forget the old upload hook.
-
 Run `./tests/cache-relay` on Brix to verify an actual NixOS-signed Linux package
 through both ports and check that the local cache serves the activated generation.
 For a quick connectivity check, request `/nix-cache-info` on each port.
@@ -131,7 +121,6 @@ those shells have not sourced Nix yet. Verify `nix --version` after sourcing it.
 | Flake profile | System | Default account/home |
 | --- | --- | --- |
 | `brix-root` | x86_64-linux | root, `/root` |
-| `applied` | x86_64-linux | isaact, `/home/dev-user` |
 | `linux-user` | x86_64-linux | isaac, `/home/isaac` |
 | `linux-arm` | aarch64-linux | isaac, `/home/isaac` |
 | `macbook` | aarch64-darwin | isaact, `/Users/isaact` |
