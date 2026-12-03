@@ -1,0 +1,6 @@
+# Personal nanobind build configuration.
+build:hybrid --platforms=//project/bazel/platforms:host_cuda_platform
+build:hybrid --//project/bazel/rules:nb_extension_mode=hybrid
+
+build:wheel --platforms=//project/bazel/platforms:host_cuda_platform
+build:wheel --//project/bazel/rules:nb_extension_mode=wheel
