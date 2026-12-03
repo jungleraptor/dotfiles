@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test bootstrap and brix-recover without installing Nix or contacting a host."""
+"""Test bootstrap and Brix SSH commands without installing Nix or contacting a host."""
 
 import json
 import os
@@ -57,7 +57,7 @@ class BootstrapTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.bootstrap = self.root / "bootstrap"
-        self.recover = REPO / "nix/recover-brix"
+        self.brix = REPO / "nix/brix-ssh"
         self.pin = self.root / "nix/nixos-cache-public-key"
         self.log = self.root / "events"
         for directory in ("nix", "home", "bin", "tmp", "generation"):
@@ -188,13 +188,10 @@ experimental-features = nix-command flakes
                 _, build, activate = self.events
                 self.assertTrue(any(arg.endswith("#homeConfigurations.macbook.activationPackage")
                                     for arg in build[1]))
-                build_settings = settings(build[2])
-                activation_settings = settings(activate[2])
-                self.assertEqual(build_settings["substituters"], settings(self.env["NIX_CONFIG"])["substituters"])
-                self.assertEqual(build_settings["post-build-hook"], "")
-                self.assertEqual(activation_settings["post-build-hook"], "")
-                self.assertEqual(activation_settings["substituters"], "")
-                self.assertEqual(activation_settings["extra-substituters"], "")
+                self.assertEqual(build[2], self.env["NIX_CONFIG"])
+                expected = settings(self.env["NIX_CONFIG"])
+                expected.update({"substituters": "", "extra-substituters": ""})
+                self.assertEqual(settings(activate[2]), expected)
 
     def test_unsupported_hosts_and_profiles_stop_before_relay_or_install(self):
         for system, arch, uid, user, args in (
@@ -224,20 +221,31 @@ experimental-features = nix-command flakes
         self.assertEqual(self.commands, [])
 
     def test_usage_does_no_work(self):
-        for script in (self.bootstrap, self.recover):
+        for command in ((self.bootstrap,), (self.brix, "recover")):
             for flag in ("-h", "--help"):
-                self.assertIn("Usage:", self.invoke(script, flag).stdout)
+                self.assertIn("Usage:", self.invoke(*command, flag).stdout)
                 self.assertEqual(self.commands, [])
             for args in (("--unknown",), ("--use-macbook-cache",), ("first", "second")):
-                self.invoke(script, *args, status=2)
+                self.invoke(*command, *args, status=2)
                 self.assertEqual(self.commands, [])
 
-    def test_recover_runs_default_bootstrap_on_brix(self):
-        self.invoke(self.recover)
+    def test_relay_and_recovery_use_the_same_brix_target(self):
+        self.invoke(self.brix, "recover")
         self.assertEqual(self.commands, ["brix"])
-        args = self.events[0][1]
-        self.assertEqual(args[0], "ssh")
-        self.assertEqual(args[-1], "cd /root/code/dotfiles && exec ./bootstrap --yes")
+        recover = self.events[0][1]
+        self.assertEqual(recover[0], "ssh")
+        split = recover.index("--")
+        *connection, pod = recover[:split]
+        self.assertEqual(recover[split + 1:], ["-T", "cd /root/code/dotfiles && exec ./bootstrap --yes"])
+
+        self.invoke(self.brix, "relay")
+        self.assertEqual(self.commands, ["brix"])
+        relay = self.events[0][1]
+        split = relay.index("--")
+        self.assertEqual(relay[:split], connection + [
+            "-N", "-R", "127.0.0.1:8502:127.0.0.1:8501", pod,
+        ])
+        self.assertIn("ExitOnForwardFailure=yes", relay[split:])
 
 
 if __name__ == "__main__":

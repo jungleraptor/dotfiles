@@ -12,7 +12,7 @@ in
     cp ${../bootstrap} bootstrap
     cp ${../nix/host.sh} nix/host.sh
     cp ${../nix/install} nix/install
-    cp ${../nix/recover-brix} nix/recover-brix
+    cp ${../nix/brix-ssh} nix/brix-ssh
     cp ${../tests/bootstrap.py} tests/bootstrap.py
     python3 tests/bootstrap.py
     touch "$out"

@@ -1,8 +1,7 @@
-{ config, lib, pkgs, ... }:
+{ lib, pkgs, ... }:
 
 let
   cache = "http://127.0.0.1:8501";
-  include = "!include ${config.xdg.configHome}/nix/nix.conf";
   hook = pkgs.writeShellScript "ncps-post-build" ''
     set -eu
     set -f
@@ -24,12 +23,6 @@ in
   '';
 
   home.activation.ncpsPostBuild = lib.hm.dag.entryAfter [ "ncps" ] ''
-    if ! grep -qxF '${include}' /etc/nix/nix.custom.conf; then
-      run tee -a /etc/nix/nix.custom.conf >/dev/null <<'EOF_INCLUDE'
-
-    ${include}
-    EOF_INCLUDE
-    fi
     run env OUT_PATHS="$newGenPath" ${hook}
   '';
 }

@@ -40,10 +40,7 @@ if [ -n "$requested_profile" ] && [ "$requested_profile" != "$profile" ]; then
 fi
 echo "Bootstrapping Home Manager profile: $profile"
 
-# Activation can run nix-env before the managed cache starts. Give it the same
-# relay and signature policy as the build, and suppress any stale upload hook.
-build_config="${NIX_CONFIG:-}
-post-build-hook ="
+build_config=${NIX_CONFIG:-}
 if [ "$profile" = brix-root ]; then
   macbook_cache=http://127.0.0.1:8502
   # The relay preserves upstream signatures. Never learn trust from its /pubkey.
@@ -65,7 +62,10 @@ if [ "$profile" = brix-root ]; then
     exit 1
   fi
 
+  # Activation can run nix-env before the local cache starts. Use the relay
+  # throughout recovery and disable uploads until the cache is ready.
   build_config+="
+post-build-hook =
 substituters = $macbook_cache
 extra-substituters =
 require-sigs = true

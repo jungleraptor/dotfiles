@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# The reverse forward and recovery must reach the same pod.
+ssh=(brix ssh -c fleet-research-agent-hub-0 -n isaact)
+pod=codex-box-0
+
+case "${1:-}" in
+  relay)
+    if [ "$#" -ne 1 ]; then echo 'Usage: brix-ssh relay' >&2; exit 2; fi
+    exec "${ssh[@]}" -N -R 127.0.0.1:8502:127.0.0.1:8501 "$pod" -- \
+      -o BatchMode=yes -o ExitOnForwardFailure=yes \
+      -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+      -o ControlMaster=no -o ControlPath=none
+    ;;
+  recover)
+    shift
+    if [ "$#" -eq 1 ] && { [ "$1" = --help ] || [ "$1" = -h ]; }; then
+      echo 'Usage: brix-recover'
+      echo 'Recover the Brix pod through the MacBook ncps relay.'
+      exit 0
+    fi
+    if [ "$#" -ne 0 ]; then
+      echo 'Usage: brix-recover' >&2
+      exit 2
+    fi
+    # Wait for the pod. Bootstrap waits for the reverse forward to reconnect.
+    exec "${ssh[@]}" "$pod" -- -T 'cd /root/code/dotfiles && exec ./bootstrap --yes'
+    ;;
+  *) echo 'Usage: brix-ssh relay|recover' >&2; exit 2 ;;
+esac

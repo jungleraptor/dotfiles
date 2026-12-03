@@ -4,6 +4,7 @@ let
   home = config.home.homeDirectory;
   data = "${home}/code/.nix-cache/ncps";
   logs = "${home}/Library/Logs";
+  brix = [ "${pkgs.bash}/bin/bash" "${../brix-ssh}" ];
   publicKey = lib.removeSuffix "\n" (builtins.readFile ../nixos-cache-public-key);
   startNcps = pkgs.writeShellScript "start-macbook-ncps" ''
     set -eu
@@ -58,17 +59,6 @@ in
 
   # Keep Brix's writable cache on 8501. Only its loopback port 8502 reaches
   # this Mac, and launchd can reconnect independently of the cache process.
-  launchd.agents.brix-cache-relay = agent "brix-cache-relay" [
-    "/usr/bin/env" "brix" "ssh"
-    "-c" "fleet-research-agent-hub-0"
-    "-n" "isaact"
-    "-N" "-R" "127.0.0.1:8502:127.0.0.1:8501"
-    "codex-box-0" "--"
-    "-o" "BatchMode=yes"
-    "-o" "ExitOnForwardFailure=yes"
-    "-o" "ServerAliveInterval=15"
-    "-o" "ServerAliveCountMax=4"
-    "-o" "ControlMaster=no"
-    "-o" "ControlPath=none"
-  ];
+  launchd.agents.brix-cache-relay = agent "brix-cache-relay" (brix ++ [ "relay" ]);
+  programs.fish.shellAliases.brix-recover = lib.escapeShellArgs (brix ++ [ "recover" ]);
 }

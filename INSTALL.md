@@ -57,7 +57,9 @@ The Mac's own Nix settings are unchanged. Check `~/Library/Logs/ncps.log` and
 `~/Library/Logs/brix-cache-relay.log` if the relay is unavailable.
 
 On Brix, activate `brix-root`. Supervisor keeps ncps running and logs to
-`~/code/.nix-cache/ncps/ncps.log`. The post-build hook uploads local outputs to this cache.
+`~/code/.nix-cache/ncps/ncps.log`. Nix runs as root and reads the cache settings
+directly from `/root/.config/nix/nix.conf`. The post-build hook uploads local
+outputs to this cache.
 Cached packages stay usable when the laptop is asleep. New misses need the
 Mac online, and source builds can still need network access. The relay only
 serves Nix binary cache requests, so installer and flake source downloads still
@@ -69,7 +71,7 @@ For a quick connectivity check, request `/nix-cache-info` on each port.
 
 ### Recovering a Brix pod
 
-Keep the Mac awake and run `brix-recover` from Fish. The command waits for
+Keep the Mac awake and run `brix-recover` from Fish on the Mac. The command waits for
 `codex-box-0` in `fleet-research-agent-hub-0`, namespace `isaact`, then runs
 `./bootstrap --yes` in the persistent `/root/code/dotfiles` checkout. You can
 also run `./bootstrap` there yourself. Both require the Mac relay.
