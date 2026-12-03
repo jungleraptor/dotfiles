@@ -272,6 +272,13 @@ vim.api.nvim_create_autocmd("DiagnosticChanged", {
   end,
 })
 
+-- CUDA include files use the same highlighting as .cu and .cuh files.
+vim.filetype.add({
+  extension = {
+    ci = 'cuda',
+  },
+})
+
 require'nvim-treesitter.configs'.setup {
   highlight = {
     enable = true,

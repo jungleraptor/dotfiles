@@ -30,6 +30,7 @@
         grammars: with grammars; [
           c
           cpp
+          cuda
           fish
           jsonnet
           lua
