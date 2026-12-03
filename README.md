@@ -5,7 +5,12 @@ flakes. macOS uses a normal user account; Linux supports both normal users and
 root-run devboxes without systemd. Homebrew is not required.
 
 Start with [INSTALL.md](INSTALL.md). Installation, building, and activation are
-separate steps so you can inspect the result before changing your home directory.
+available separately so you can inspect the result before changing your home directory.
+
+Brix builds locally. Its persistent ncps cache fetches misses through a read-only
+relay on the MacBook. After a pod restart, keep the Mac online and run
+`brix-recover` from Fish. [Brix recovery](INSTALL.md#recovering-a-brix-pod)
+requires the Mac relay even when the local cache survived.
 
 ## Configuration map
 
@@ -16,9 +21,7 @@ separate steps so you can inspect the result before changing your home directory
 - `nix/platforms/`: Linux CUDA PATH, macOS OpenAI/Homebrew PATH and Alacritty config,
   and platform-specific clangd locations.
 - `nvim/init.vim` / `vimrc`: editor behavior, kept in Vimscript and Lua.
-- `bootstrap`: installs or reuses Nix only; never activates dotfiles.
-- `nix/cache.py`: builds a checked Brix generation on Applied and exports/imports
-  a signed file cache, without activating Home Manager. See INSTALL.md.
+- `bootstrap` installs or reuses Nix and activates the profile. Use `nix/install` for Nix alone.
 - `tests/neovim.lua` / `nix/checks.nix`: checks that run without activating a profile.
 
 Neovim uses a separately pinned Nixpkgs 25.11 package set to retain Neovim 0.11

@@ -18,78 +18,88 @@ On a fresh machine, from this checkout:
 ./bootstrap
 ```
 
-This installs Nix if needed, builds the selected profile, and activates Home
-Manager (default: `macbook` on Apple Silicon macOS, `brix-root` on x86-64 Linux,
-and `linux-arm` on ARM64 Linux). The `macbook` profile skips local ncps recovery
-and cache preparation, even if an old ncps cache directory exists.
+This installs Nix if needed, builds the profile, and activates Home Manager.
+The defaults are `macbook` on Apple Silicon macOS, `brix-root` on x86-64 Linux,
+and `linux-arm` on ARM64 Linux. For `brix-root`, start the MacBook relay first.
 Use `./bootstrap --yes` to skip the installer's
-confirmation, or `./bootstrap --yes applied` to select another profile.
-To install only Nix without activating dotfiles, run `./nix/install` instead.
+confirmation or pass a profile explicitly. To install only Nix, run `./nix/install`.
 
-From the Mac, run `brix-recover` after pod recreation. This Fish alias waits for
-`codex-box-0` in cluster `fleet-research-agent-hub-0`, namespace `isaact`, then
-runs `cd /root/code/dotfiles && exec ./bootstrap --yes` over `brix ssh`.
-Use `brix-recover --use-applied-cache` to recover through Applied instead.
-Activate the updated Mac Home Manager configuration with `just refresh` to
-install the alias. Before activation, run `bash ./nix/recover-brix` directly
-from this checkout.
+### How Brix gets Nix packages
 
-On Brix itself, rerun `./bootstrap` from this persistent checkout. When
-`~/code/.nix-cache/ncps` exists, bootstrap restores ncps from its `bootstrap` file
-cache and temporarily serves the persisted cache on port 8501 during the build.
-It stops that process before activation so the managed service can take over.
-Activation uses the restored local closure with substituters and automatic
-post-build uploads disabled for that invocation; its explicit generation upload
-runs after managed ncps is ready. This prevents `nix-env` from contacting port
-8501 during the handoff. Successful bootstrap also saves the ncps closure for
-the next recovery, as does `just refresh`.
+Brix builds locally and uses its writable ncps on loopback port 8501. A miss
+travels over a reverse SSH forward to a read-only ncps on the MacBook. The Mac
+downloads Linux substitutes from the public Nix cache over HTTPS.
 
-If the persisted ncps directory is missing `bootstrap/ncps-path`, restore the
-bootstrap cache from a working machine, or start managed ncps and run
-`./nix/prepare-bootstrap PROFILE` there before the next restart. A bare ncps data
-directory is not enough to restore the proxy after losing `/nix`.
-
-If the local cache is missing packages, opt into recovery through Applied:
-
-```sh
-./bootstrap --use-applied-cache
-# Also accepts --yes and an explicit profile:
-./bootstrap --yes --use-applied-cache brix-root
+```text
+Brix Nix
+  -> Brix ncps (127.0.0.1:8501, persistent, accepts local build uploads)
+  -> Brix 127.0.0.1:8502 == SSH == Mac 127.0.0.1:8501 (read-only ncps)
+  -> https://cache.nixos.org
 ```
 
-This assumes the Mac's SSH relay is running on Brix's `127.0.0.1:2222`, and Brix's
-`~/.ssh/id_rsa` and its certificate can authenticate as `isaact` on Applied. The
-Mac profile maintains that relay and renews Brix's certificate. Bootstrap reuses
-an accessible cache tunnel on `127.0.0.1:8502`; otherwise it starts a temporary
-SSH forward on `127.0.0.1:8503` to Applied's `127.0.0.1:8501` through the relay.
-It checks cache metadata and the pinned Applied signing key before installing or
-building anything. SSH or cache failures stop recovery with a diagnostic.
+The Mac preserves the original NixOS signatures. Brix verifies those signatures
+before adding its own. In ncps 0.9.4, a key only applies if its name matches the
+upstream URL host. The Brix service therefore uses `http://cache.nixos.org` with
+`HTTP_PROXY=http://127.0.0.1:8502` scoped to that process. The HTTP request goes
+through SSH. Changing the upstream URL to localhost would silently skip the
+signature check. The public key is pinned in `nix/nixos-cache-public-key`.
 
-In this mode, bootstrap skips importing or starting the temporary local ncps,
-even if the local cache is absent or incomplete. Both the build and initial
-activation use Applied directly; automatic post-build uploads stay disabled
-until activation finishes. Home Manager still starts the managed local service
-and explicitly uploads the generation, and bootstrap saves the ncps recovery
-closure for subsequent local recovery. Bootstrap keeps its temporary SSH tunnel
-through activation and removes it on success or failure. Using port 8503 leaves
-8502 free for the managed tunnel to start during activation. An existing tunnel
-on 8502 is left running. Plain `./bootstrap` retains local recovery without
-starting a temporary tunnel or checking Applied.
+On the Mac, activate `macbook` and make sure `brix ssh` can reach `codex-box-0`.
+Home Manager installs two per-login launch agents. One serves the cache from
+`~/code/.nix-cache/ncps` and runs hourly cleanup with a 10G target. The other maintains
+the forward and retries after disconnects. Both listeners bind to loopback.
+The Mac's own Nix settings are unchanged. Check `~/Library/Logs/ncps.log` and
+`~/Library/Logs/brix-cache-relay.log` if the relay is unavailable.
 
-The `brix-root` profile registers an `applied-cache-tunnel` Supervisor service.
-It forwards Brix's `127.0.0.1:8502` to Applied's `127.0.0.1:8501` through SSH on
-port 2222, and retries after disconnects or authentication failures. Activation
-does not wait for Applied during local recovery, so it still works when the Mac
-relay or Applied is down. When bootstrap reuses port 8502, activation waits for
-that tunnel to become ready after any service restart before continuing. Logs
-are kept in `~/code/.nix-cache/ncps/applied-cache-tunnel.log`. The managed tunnel uses the same
-SSH key and renewed certificate as bootstrap; it does not renew credentials.
+On Brix, activate `brix-root`. Supervisor keeps ncps running and logs to
+`~/code/.nix-cache/ncps/ncps.log`. The post-build hook uploads local outputs to this cache.
+Cached packages stay usable when the laptop is asleep. New misses need the
+Mac online, and source builds can still need network access. The relay only
+serves Nix binary cache requests, so installer and flake source downloads still
+need their usual access.
 
-Applied ncps can supply cached packages and fetch substitutes from its upstream.
-This option does not select a remote builder: packages unavailable from either
-cache can still require a build and source downloads on this machine.
+When migrating, run `just refresh` on the Mac and on Brix with this checkout.
+The Mac switch retires the Applied SSH and certificate jobs. The Brix switch
+removes the old managed Supervisor tunnel, freeing port 8502 if it was still
+occupied. Allow the Mac a moment to reconnect. Neither switch deletes cache data.
+The optional `applied` profile now uses ordinary Linux Nix settings. To retire an
+existing installation there, run `just refresh applied` on that host. Remove the
+old `!include /home/dev-user/.config/nix/nix.conf` line from
+`/etc/nix/nix.custom.conf` if present, then run
+`sudo systemctl restart nix-daemon.service` to forget the old upload hook.
 
-Supported bootstrap targets:
+Run `./tests/cache-relay` on Brix to verify an actual NixOS-signed Linux package
+through both ports and check that the local cache serves the activated generation.
+For a quick connectivity check, request `/nix-cache-info` on each port.
+
+### Recovering a Brix pod
+
+Keep the Mac awake and run `brix-recover` from Fish. The command waits for
+`codex-box-0` in `fleet-research-agent-hub-0`, namespace `isaact`, then runs
+`./bootstrap --yes` in the persistent `/root/code/dotfiles` checkout. You can
+also run `./bootstrap` there yourself. Both require the Mac relay.
+
+Bootstrap waits about 15 seconds for the reverse forward to reconnect.
+It checks `http://127.0.0.1:8502/nix-cache-info` before installing or building
+anything. If the check fails, look at the two Mac logs above and retry once
+the forward is up. A working SSH shell can come up before the forward does.
+
+During recovery, Nix fetches substitutes directly from the Mac, checks their
+NixOS signatures, and builds the remaining derivations on Brix. Automatic
+uploads stay disabled until Home Manager starts the local cache and uploads
+the generation. Subsequent builds use port 8501 as usual.
+
+Keep the Brix database in `~/code/.nix-cache/ncps`. It holds the local signing
+key pinned in `nix/modules/nix-brix.nix`. If the database was lost, verify the
+replacement key at `http://127.0.0.1:8501/pubkey`, update the pin and refresh
+the profile. Recovery ignores any old `bootstrap/` subdirectory.
+
+If a Brix checkout fails to build with an unsupported `fsmonitor--daemon.ipc`
+file, Git has put a socket in the directory Nix copies for a `path:` flake.
+Run `git config --local core.fsmonitor false` and `git fsmonitor--daemon stop`
+in the dotfiles checkout, then retry. This setting affects only this checkout.
+
+### Supported bootstrap targets
 
 | Machine | Installation |
 | --- | --- |
@@ -116,38 +126,12 @@ choose to add the source line yourself. Home Manager's Fish config loads Nix.
 The installer may report shell self-test warnings with `--no-modify-profile`:
 those shells have not sourced Nix yet. Verify `nix --version` after sourcing it.
 
-### This Brix box
-
-Nix 2.35.2 was installed in `/nix` with `--init none --no-modify-profile`.
-A local derivation built successfully. No Home Manager generation was activated.
-
-Implementation checks passed: evaluation of all four profiles and all platform
-checks, Nix formatting, bootstrap syntax/reuse, Fish 4.7.1 syntax, and an isolated
-Neovim 0.11.7 check using the locked plugin sources and nine compiled parsers.
-The isolated editor check covered mappings, queries, server command selection,
-and the LSP attachment callback. It did not test an activated home or connections
-to real language servers; servers and toolchains are now supplied externally.
-
-Public Nix downloads failed during TLS on the Research boxes, including a regular
-Brix devbox on `f81`. Changing the pool's sandbox setting did not restore access.
-The separate Applied devbox named `applied` is x86_64 Linux and can reach
-`cache.nixos.org/nix-cache-info` and download Bazel (checked by hand).
-
-Use the [Applied builder workflow](#build-on-applied-and-export-for-brix) below
-to build there and transfer a file cache to Research. The complete Home Manager
-build remains unverified until that builder run finishes. Do not disable TLS
-verification or disable substitutes to attempt a full source build.
-
-The persistent checkout does not by itself preserve `/nix`. On a recreated box,
-provision Nix again before using existing store symlinks, or arrange persistence
-for the complete `/nix` installation (store, database, and profiles). A restart
-that keeps the existing filesystem is different from recreating the box.
-
 ## 2. Select and inspect a profile
 
 | Flake profile | System | Default account/home |
 | --- | --- | --- |
 | `brix-root` | x86_64-linux | root, `/root` |
+| `applied` | x86_64-linux | isaact, `/home/dev-user` |
 | `linux-user` | x86_64-linux | isaac, `/home/isaac` |
 | `linux-arm` | aarch64-linux | isaac, `/home/isaac` |
 | `macbook` | aarch64-darwin | isaact, `/Users/isaact` |
@@ -220,136 +204,6 @@ nix flake check "path:$PWD"
 The editor check loads the configured plugins, parsers, queries, mappings, and
 optional language-server settings. It does not require installed language servers.
 Test language-server behavior with your projects' toolchains after activation.
-
-### Build on Applied and export for Brix
-
-The builder's login does not need to be root. It builds the **`brix-root`**
-profile for the destination's `root` account and `/root` home, and never
-activates that configuration on the builder. Both machines must be x86_64 Linux
-with Nix and Python 3 installed. The helper finds Nix in its usual installation
-directory if the current shell has not loaded it yet.
-
-#### Get this working tree onto `applied`
-
-The migration currently includes uncommitted and untracked files. A fresh clone
-does not contain them yet. From your Mac, copy this checkout into a separate
-directory, then send it to the Applied devbox using its `dbox` SSH alias:
-
-```sh
-mkdir -p "$HOME/code/dotfiles-builder"
-brix rsync -c fleet-research-agent-hub-0 -n isaact --pods codex-box-0 -- \
-  -az --exclude=.git --exclude=result --exclude='result-*' \
-  :/root/code/dotfiles/ "$HOME/code/dotfiles-builder/"
-ssh applied 'mkdir -p "$HOME/code/dotfiles-builder"'
-rsync -az "$HOME/code/dotfiles-builder/" applied:code/dotfiles-builder/
-dbox ssh applied
-```
-
-These commands copy the dotfiles checkout, not Research workloads or credentials.
-Run transfers through your Mac's working Brix and Applied connections; the
-Research box does not have the Mac's Secretive SSH agent. If an SSH alias was
-not configured, use `dbox ssh applied` to establish the supported connection
-before configuring the file transfer.
-
-#### Build, check, and export
-
-In the Applied shell, preferably inside tmux:
-
-```sh
-cd ~/code/dotfiles-builder
-python3 nix/cache.py export "$HOME/dotfiles-cache/brix-root-v1"
-```
-
-The command:
-
-1. Archives this working tree and its locked flake inputs into the Nix store.
-2. Builds the root profile from that immutable source snapshot.
-3. Runs the existing Neovim and Fish checks.
-4. Copies the generation's complete runtime closure and flake sources into
-   `brix-root-v1/cache`, signing the cache with a private key kept on the builder.
-5. Writes `manifest.json` only after the build, checks, and export succeed.
-
-It keeps garbage-collection roots under the bundle's `roots` directory. Keep
-the bundle at that location until transfer finishes. The default signing key is
-`~/.local/state/dotfiles-cache/signing-key`; preserve it on the builder and do not
-transfer it. Only `cache-public-key` accompanies the bundle. If you use
-`--key-file`, its location must also be outside the checkout and bundle.
-
-A failed export can be retried in the same directory. A completed bundle is
-immutable for this helper: use a new directory such as `brix-root-v2` for a new
-generation. Nix reuses unchanged packages already present on the builder.
-
-#### Transfer through the Mac to persistent Research storage
-
-After the export reports success, run on the Mac:
-
-```sh
-mkdir -p "$HOME/dotfiles-cache/brix-root-v1"
-rsync -az applied:dotfiles-cache/brix-root-v1/ "$HOME/dotfiles-cache/brix-root-v1/"
-brix rsync -c fleet-research-agent-hub-0 -n isaact --pods codex-box-0 -- \
-  -az "$HOME/dotfiles-cache/" :/root/code/.nix-cache/
-```
-
-Repeat the last command with `--pods devbox-0` for the other Research box. Use
-that box's actual cluster if you are targeting the new `f81` builder instead.
-The cache lives outside the dotfiles checkout on `/root/code`'s persistent
-volume. Transfer only completed bundles, and preserve the public key from your
-own builder through these authenticated connections.
-
-#### Import and verify, without switching
-
-In each destination's root shell:
-
-```sh
-cd /root/code/dotfiles
-python3 nix/cache.py import /root/code/.nix-cache/brix-root-v1
-```
-
-Import registers the packages and flake sources in `/nix/store`, verifies cache
-signatures using the bundle's public key, registers local GC roots, and evaluates
-the archived flake offline to check that it names the expected generation.
-Public substituters are disabled for the import; trust is scoped to that
-command. No global Nix settings or active Home Manager profile are changed.
-The script prints the generation directory so you can inspect `home-files`.
-
-The transfer helper was tested with a small local build: an empty store rejected
-the generation without the signing key, then imported and evaluated it offline
-with the key. Re-import and untracked Git files were also checked. Separately,
-the real `brix-root` configuration evaluated offline in a fresh store/cache
-containing only its archived flake sources. These checks do not replace the full
-Home Manager build and runtime checks on Applied.
-
-To preview activation **after** reviewing the migration/backups below, use the
-Home Manager executable inside that generation, with the `source` path recorded
-in `manifest.json`:
-
-```sh
-dotfiles_bundle=/root/code/.nix-cache/brix-root-v1
-dotfiles_generation=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["generation"])' "$dotfiles_bundle/manifest.json")
-dotfiles_source=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["source"])' "$dotfiles_bundle/manifest.json")
-"$dotfiles_generation/home-path/bin/home-manager" -n switch \
-  --flake "path:$dotfiles_source#brix-root" --option substituters ''
-```
-
-The `-n` is Home Manager's dry-run flag. Remove it only when you choose to
-activate. Use the archived source for this first switch so it matches the
-generation that was built and transferred. See the normal migration steps below
-for file collisions and backups.
-
-This bundle supports that exact generation. It does **not** contain every
-build-time dependency needed for arbitrary edits or new packages; build/export
-a new bundle from Applied when those dependencies change. Flake inputs alone do
-not provide all package sources or compilers.
-
-For later builds that should consult the local cache, the relevant Nix option is
-`--option substituters file:///root/code/.nix-cache/brix-root-v1/cache`, together
-with the cache's trusted public key. Nix's `--offline` flag disables substituters,
-including file caches; the import helper imports first and evaluates offline
-afterward. Missing build inputs still require another builder export.
-
-The persistent cache does not preserve the running `/nix` installation. After
-pod recreation, restore/provision Nix first and rerun the import. An offline Nix
-installer is not included in this bundle.
 
 ## 4. Migrating existing dotfiles
 
@@ -513,9 +367,7 @@ test it over your usual SSH connection. macOS uses its native clipboard support.
 
 Home Manager records the activated flake profile in
 `~/.config/just/config.just`. From this checkout, `just refresh` reuses that
-profile automatically; `just refresh-remote` uses the same default with the
-existing remote-builder settings. No shell restart or per-checkout envrc is
-needed. These commands activate the configuration.
+profile automatically and activates it. Brix builds locally.
 
 Use these recipes after the initial Home Manager installation described above.
 That activation writes the selected profile into the required config file, so

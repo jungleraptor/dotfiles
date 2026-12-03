@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Live smoke test on an activated Brix box. Use a public Linux package so the
+# same NixOS signature must verify through both layers, including the NAR bytes.
+set -euo pipefail
+repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
+key=$(cat "$repo/nix/nixos-cache-public-key")
+package=$(nix eval --raw "path:$repo#homeConfigurations.brix-root.pkgs.hello.outPath")
+
+# Query Brix first so a cold miss must pass through its configured upstream.
+for port in 8501 8502; do
+  echo "Checking $package on port $port"
+  nix store verify --store "http://127.0.0.1:$port" \
+    --option trusted-public-keys "$key" --sigs-needed 1 "$package"
+done
+
+# This locally built generation is signed by Brix and must survive a disconnect.
+generation=$(readlink -f "$HOME/.local/state/home-manager/gcroots/current-home")
+nix store verify --store http://127.0.0.1:8501 --sigs-needed 1 "$generation"

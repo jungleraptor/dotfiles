@@ -2,7 +2,7 @@
 {
   imports = [
     ../platforms/darwin.nix
-    ../modules/ssh-tunnels-darwin.nix
+    ../modules/ncps-darwin.nix
   ];
   home.username = "isaact";
   home.homeDirectory = "/Users/isaact";
