@@ -6,9 +6,10 @@ in
   # Building the activation package does not run it or change the user's home.
   home = home.activationPackage;
   bootstrap = pkgs.runCommand "dotfiles-bootstrap-regression" {
-    nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.python3 ];
+    nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.just pkgs.python3 ];
   } ''
     mkdir tests nix
+    cp ${../Justfile} Justfile
     cp ${../bootstrap} bootstrap
     cp ${../nix/host.sh} nix/host.sh
     cp ${../nix/install} nix/install

@@ -338,13 +338,10 @@ test it over your usual SSH connection. macOS uses its native clipboard support.
 
 ## Updates and rollback
 
-Run `just switch` from this checkout to build and activate the current profile.
-Home Manager saves the profile name in `~/.config/just/config.just`. To select
-a different profile, pass its name explicitly, as in `just switch macbook`.
-A successful switch updates the saved default. Brix builds locally.
-
-If the config file is missing, run the Home Manager switch command in section 5
-once to create it.
+Run `just switch` from this checkout to build and activate the profile for the
+current platform and account. It uses the same checks as `./bootstrap` and
+needs no saved profile. An optional name, as in `just switch macbook`, must
+match the detected host. Brix builds locally.
 
 Update the main tools independently from the compatibility-pinned editor:
 

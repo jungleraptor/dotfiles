@@ -32,12 +32,6 @@
           modules = [
             ./home.nix
             ./nix/profiles/${profile}.nix
-            {
-              xdg.configFile."just/config.just".text = ''
-                # Managed by Home Manager; selected by the activated flake profile.
-                home_profile := ${builtins.toJSON profile}
-              '';
-            }
           ];
         };
       homes = lib.mapAttrs' (system: profile: lib.nameValuePair profile (mkHome system profile)) profiles;

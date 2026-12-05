@@ -33,11 +33,7 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 source "$repo/nix/host.sh"
-profile=$(host_profile)
-if [ -n "$requested_profile" ] && [ "$requested_profile" != "$profile" ]; then
-  echo "Expected profile '$profile' on this host, got '$requested_profile'." >&2
-  exit 2
-fi
+profile=$(host_profile "$requested_profile")
 echo "Bootstrapping Home Manager profile: $profile"
 
 build_config=${NIX_CONFIG:-}

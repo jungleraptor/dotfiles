@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test bootstrap and Brix SSH commands without installing Nix or contacting a host."""
+"""Test bootstrap, just switch and Brix SSH without installing Nix or contacting a host."""
 
 import json
 import os
@@ -36,6 +36,8 @@ if command == "curl":
     if failure != "empty":
         print("StoreDir: " + ("/wrong/store" if failure == "wrong-store" else "/nix/store"))
 elif command == "nix":
+    if args[:1] == ["run"]:
+        sys.exit(0)
     if "build" not in args:
         sys.exit("unexpected nix invocation: " + repr(args))
     Path(args[args.index("--out-link") + 1]).symlink_to(root / "generation")
@@ -55,7 +57,7 @@ class BootstrapTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(prefix="dotfiles-bootstrap-test-")
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        self.root = Path(tmp.name).resolve()
         self.bootstrap = self.root / "bootstrap"
         self.brix = REPO / "nix/brix-ssh"
         self.pin = self.root / "nix/nixos-cache-public-key"
@@ -63,6 +65,7 @@ class BootstrapTests(unittest.TestCase):
         for directory in ("nix", "home", "bin", "tmp", "generation"):
             (self.root / directory).mkdir()
         shutil.copy2(REPO / "bootstrap", self.bootstrap)
+        shutil.copy2(REPO / "Justfile", self.root / "Justfile")
         shutil.copy2(REPO / "nix/host.sh", self.root / "nix/host.sh")
         self.pin.write_text(KEY + "\n")
         for name in ("nix/install", "bin/nix", "bin/curl", "bin/brix", "generation/activate"):
@@ -106,8 +109,11 @@ experimental-features = nix-command flakes
 """)
 
     def invoke(self, script, *args, failure="", status=0):
+        return self.invoke_command("bash", str(script), *args, failure=failure, status=status)
+
+    def invoke_command(self, *args, failure="", status=0):
         self.log.write_text("")
-        result = subprocess.run(["bash", str(script), *args], env=dict(self.env, TEST_FAILURE=failure),
+        result = subprocess.run(args, cwd=self.root / "home", env=dict(self.env, TEST_FAILURE=failure),
                                 capture_output=True, text=True, timeout=10)
         if status is None:
             self.assertNotEqual(result.returncode, 0, result.stdout)
@@ -213,6 +219,28 @@ experimental-features = nix-command flakes
                 result = self.invoke(self.bootstrap, *args, status=2)
                 self.assertTrue(result.stderr.strip())
                 self.assertEqual(self.commands, [])
+
+    def test_switch_detects_the_host_without_a_saved_profile(self):
+        for system, arch, uid, user, profile in (
+            ("Darwin", "arm64", "501", "isaact", "macbook"),
+            ("Linux", "x86_64", "0", "root", "brix-root"),
+        ):
+            self.env.update(TEST_OS=system, TEST_ARCH=arch, TEST_UID=uid, TEST_USER=user)
+            for args in ([], [profile]):
+                with self.subTest(profile=profile, args=args):
+                    self.invoke_command("just", "switch", *args)
+                    self.assertEqual(self.commands, ["nix"])
+                    self.assertEqual(self.events[0][1], [
+                        "run", f"path:{self.root}#home-manager", "--", "switch",
+                        "--flake", f"path:{self.root}#{profile}",
+                    ])
+
+    def test_switch_rejects_mismatches_before_running_nix(self):
+        self.invoke_command("just", "switch", "macbook", status=None)
+        self.assertEqual(self.commands, [])
+        self.env.update(TEST_UID="1000", TEST_USER="isaac")
+        self.invoke_command("just", "switch", status=None)
+        self.assertEqual(self.commands, [])
 
     def test_standalone_installer_rejects_non_root_linux_before_reusing_nix(self):
         self.env.update(TEST_UID="1000", TEST_USER="isaac")
