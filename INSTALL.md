@@ -125,9 +125,14 @@ appear in Applications and can be indexed by Spotlight. Keep that directory
 exclusive to Home Manager: activation synchronizes and removes unmanaged files
 inside it. Any existing `/Applications/Alacritty.app` remains a separate install;
 remove that old copy after verifying the managed app. The profile also installs
-`nerd-fonts.hack`, including Hack Nerd Font Mono, into `~/Library/Fonts/HomeManager`
-for macOS applications. Alacritty starts the Home Manager Fish login shell and does not import
-the old external Doom One theme.
+`nerd-fonts.hack` into `~/Library/Fonts/HomeManager` for macOS applications.
+Alacritty starts the Home Manager Fish login shell and selects regular, bold,
+italic, and bold italic from the Hack Nerd Font Mono family.
+
+If Alacritty falls back to Menlo, check `$TMPDIR/Alacritty-<pid>.log` while
+the affected process is running. Once macOS can see Hack Nerd Font Mono,
+use `open -n "/Applications/Home Manager Apps/Alacritty.app"` to test a fresh
+process while keeping existing terminals open.
 
 In Bash or Zsh, run these commands from the root of the Git checkout.
 
