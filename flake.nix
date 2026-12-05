@@ -19,60 +19,42 @@
       ...
     }:
     let
-      systems = [
-        "aarch64-darwin"
-        "x86_64-linux"
-      ];
-      forAllSystems = nixpkgs.lib.genAttrs systems;
+      inherit (nixpkgs) lib;
+      profiles = {
+        aarch64-darwin = "macbook";
+        x86_64-linux = "brix-root";
+      };
       mkHome =
-        {
-          system,
-          profile,
-          profileName,
-        }:
+        system: profile:
         home-manager.lib.homeManagerConfiguration {
           pkgs = nixpkgs.legacyPackages.${system};
           extraSpecialArgs.editorPkgs = nixpkgs-editor.legacyPackages.${system};
           modules = [
             ./home.nix
-            profile
+            ./nix/profiles/${profile}.nix
             {
               xdg.configFile."just/config.just".text = ''
                 # Managed by Home Manager; selected by the activated flake profile.
-                home_profile := ${builtins.toJSON profileName}
+                home_profile := ${builtins.toJSON profile}
               '';
             }
           ];
         };
-      homes = nixpkgs.lib.mapAttrs (profileName: args: mkHome (args // { inherit profileName; })) {
-        macbook = {
-          system = "aarch64-darwin";
-          profile = ./nix/profiles/macbook.nix;
-        };
-        brix-root = {
-          system = "x86_64-linux";
-          profile = ./nix/profiles/brix-root.nix;
-        };
-      };
-      homeForSystem = {
-        aarch64-darwin = homes.macbook;
-        x86_64-linux = homes.brix-root;
-      };
+      homes = lib.mapAttrs' (system: profile: lib.nameValuePair profile (mkHome system profile)) profiles;
     in
     {
       homeConfigurations = homes;
-      lib.mkHome = mkHome;
       # Bootstrap the CLI from the same lockfile as the configuration.
-      packages = forAllSystems (system: {
+      packages = lib.mapAttrs (system: _: {
         home-manager = home-manager.packages.${system}.home-manager;
-      });
-      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt);
-      checks = forAllSystems (
-        system:
+      }) profiles;
+      formatter = lib.mapAttrs (system: _: nixpkgs.legacyPackages.${system}.nixfmt) profiles;
+      checks = lib.mapAttrs (
+        system: profile:
         import ./nix/checks.nix {
           pkgs = nixpkgs.legacyPackages.${system};
-          home = homeForSystem.${system};
+          home = homes.${profile};
         }
-      );
+      ) profiles;
     };
 }
