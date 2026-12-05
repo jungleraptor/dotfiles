@@ -1,39 +1,121 @@
-# Installing and learning the Home Manager setup
+# Installing the dotfiles
 
-`./bootstrap` runs the complete install, build, and activation flow. The manual
-workflow separates these stages:
+Run commands from this Git checkout. Set up the MacBook first so Brix can
+reach its Nix cache. Both `./bootstrap` and `just switch` select the profile
+automatically. An optional profile argument must match the machine and account.
 
-1. **Install Nix:** provides the package store and build tool.
-2. **Evaluate/build:** validates configuration and creates a generation in the store.
-3. **Inspect/back up:** review the generated files and prepare existing dotfiles.
-4. **Switch:** links that generation into your home directory and installs its packages.
+| Profile | Run as | Nix installation |
+| --- | --- | --- |
+| `macbook` | `isaact` on Apple Silicon macOS | Multi-user with launchd, requires administrator access |
+| `brix-root` | `root` on x86-64 Brix | Container install with `--init none` |
 
-Only step 4 activates dotfiles. Building a generation does not activate it.
+## First install
 
-## 1. Install Nix
+Review [existing dotfiles](#migrating-existing-dotfiles) before activating.
+To preview changes first, see [manual setup](#manual-install-and-preview).
 
-On a fresh machine, from this checkout:
+For Brix, keep the Mac awake and check that `brix ssh` on the Mac can reach
+`codex-box-0`. After a pod restart, use [Brix recovery](#recovering-a-brix-pod).
 
 ```sh
 ./bootstrap
+"$HOME/.nix-profile/bin/fish"
 ```
 
-This installs Nix if needed, builds the profile, and activates Home Manager.
-Bootstrap selects the profile for the platform and account. If you pass a
-profile explicitly, it must match. Start the MacBook relay before bootstrapping
-Brix. Use `./bootstrap --yes` to skip the installer's confirmation.
-To install only Nix, run `./nix/install`.
+Bootstrap installs or reuses Nix, builds the profile, and **activates it**.
+Use `./bootstrap --yes` to skip the Nix installer's confirmation. Opening
+Fish loads Nix without changing your login shell. Check `type -a nvim fish git`,
+try tmux, and run `just switch` after subsequent edits.
 
-| Profile | System | Account and home | Installation |
-| --- | --- | --- | --- |
-| `macbook` | aarch64-darwin | isaact, `/Users/isaact` | Multi-user with launchd, requires administrator access |
-| `brix-root` | x86_64-linux | root, `/root` | Root in the Brix container, with `--init none` |
+## Migrating existing dotfiles
+
+- Save your existing files and machine-specific settings. Bootstrap requests
+  timestamped backups for conflicting files. A manual switch expects you to
+  resolve conflicts yourself.
+- Merge local Git identity, credential helpers, and includes into
+  `~/.gitconfig.local`. Home Manager reads it after the shared settings and
+  Perforce include. SSH keys and `~/.config/gh` stay under your control.
+- If `~/.config/nvim` is a symlink, move the **link itself** to a backup.
+  Also move aside any existing `~/.config/nvim/init.vim`. Activation stops
+  on either condition to protect the link target and avoid competing init files.
+- Reserve `/Applications/Home Manager Apps` for managed apps on the Mac.
+  Activation synchronizes this directory and removes unmanaged files inside it.
+- Activation also updates Bash startup and existing Codex settings for
+  [Buildkite OAuth](#buildkite-oauth).
+
+## Manual install and preview
+
+Use this workflow on the Mac or an already configured Brix box. For initial
+Brix setup and recovery, use `./bootstrap` so Nix can reach the Mac relay
+before the local cache is running.
+
+### Install Nix alone
+
+Run in Bash or Zsh. The installer leaves shell profiles alone. Source the
+environment in each fresh shell and check the version, especially if the
+install checks warned about PATH. In Fish, source the adjacent
+`nix-daemon.fish` until the managed Fish configuration does this for you.
+
+```sh
+./nix/install
+. /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
+nix --version
+```
+
+### Build and inspect
+
+Nix copies tracked working files into its store, including unstaged edits.
+Use `git add` for new files and keep secrets out of Git.
+
+```sh
+source ./nix/host.sh
+profile=$(host_profile)
+nix flake check . --all-systems --no-build
+nix run .#home-manager -- build --flake ".#$profile"
+ls -la result/home-files
+less result/home-files/.gitconfig
+less result/home-files/.tmux.conf
+nix flake check .
+nix run .#home-manager -- -n switch --flake ".#$profile"
+```
+
+The first check evaluates both systems. The full check builds the local
+profile and tests bootstrap, Fish syntax, and Neovim, plus Buildkite persistence
+on Brix. Run it on each machine to exercise both platforms. The last command
+previews activation. Review conflicts against `result/home-files`.
+
+### Activate
+
+When ready, run this in the same shell.
+
+```sh
+nix run .#home-manager -- switch --flake ".#$profile"
+"$HOME/.nix-profile/bin/fish"
+```
+
+## Recovering a Brix pod
+
+Run `brix-recover` from Fish **on the Mac** and keep the laptop awake. It waits
+for `codex-box-0` in `fleet-research-agent-hub-0`, namespace `isaact`, then
+runs `./bootstrap --yes` in the persistent `/root/code/dotfiles` checkout.
+You can also run `./bootstrap` there yourself.
+
+Every Brix bootstrap needs the Mac relay. Before installing or building,
+bootstrap waits about 15 seconds for `http://127.0.0.1:8502/nix-cache-info`
+on Brix. SSH can come up before the reverse forward. If the check fails,
+inspect `~/Library/Logs/ncps.log` and `~/Library/Logs/brix-cache-relay.log`
+on the Mac and retry once the forward is up.
+
+During recovery, Nix pulls substitutes directly from the Mac, checks NixOS
+signatures, and builds the rest on Brix. Automatic uploads stay disabled until
+Home Manager starts the local cache and uploads the generation.
+
+**Preserve `~/code/.nix-cache/ncps/db.sqlite` on Brix.** It holds the signing
+key for the local cache. If lost, verify the replacement public key at
+`http://127.0.0.1:8501/pubkey` on Brix, update the pin in
+`nix/modules/nix-brix.nix`, and run `just switch`.
 
 ### How Brix gets Nix packages
-
-Brix builds locally and uses its writable ncps on loopback port 8501. A miss
-travels over a reverse SSH forward to a read-only ncps on the MacBook. The Mac
-downloads Linux substitutes from the public Nix cache over HTTPS.
 
 ```text
 Brix Nix
@@ -42,264 +124,98 @@ Brix Nix
   -> https://cache.nixos.org
 ```
 
-The Mac preserves the original NixOS signatures. Brix verifies those signatures
-before adding its own. In ncps 0.9.4, a key only applies if its name matches the
-upstream URL host. The Brix service therefore uses `http://cache.nixos.org` with
-`HTTP_PROXY=http://127.0.0.1:8502` scoped to that process. The HTTP request goes
-through SSH. Changing the upstream URL to localhost would silently skip the
-signature check. The public key is pinned in `nix/nixos-cache-public-key`.
+- On the Mac, two per-login launch agents serve `~/code/.nix-cache/ncps`
+  and maintain the SSH forward. The cache runs hourly cleanup with a 10G
+  target. Both listeners bind to loopback. The Mac keeps its own Nix settings.
+- On Brix, Supervisor runs ncps and logs to `~/code/.nix-cache/ncps/ncps.log`.
+  `/root/.config/nix/nix.conf` selects port 8501 and a post-build hook uploads
+  local outputs. Cached packages remain available while the Mac sleeps.
+  Misses need the relay. Installer, flake, and source downloads still need
+  their usual network access.
 
-On the Mac, activate `macbook` and make sure `brix ssh` can reach `codex-box-0`.
-Home Manager installs two per-login launch agents. One serves the cache from
-`~/code/.nix-cache/ncps` and runs hourly cleanup with a 10G target. The other maintains
-the forward and retries after disconnects. Both listeners bind to loopback.
-The Mac's own Nix settings are unchanged. Check `~/Library/Logs/ncps.log` and
-`~/Library/Logs/brix-cache-relay.log` if the relay is unavailable.
+The Mac preserves NixOS signatures. Brix verifies them against
+`nix/nixos-cache-public-key` before adding its own signature. ncps 0.9.4
+matches keys by upstream hostname. Keep `http://cache.nixos.org` as the Brix
+upstream and `HTTP_PROXY=http://127.0.0.1:8502` scoped to that process. This
+routes HTTP through SSH. A localhost upstream would skip signature checks.
 
-On Brix, activate `brix-root`. Supervisor keeps ncps running and logs to
-`~/code/.nix-cache/ncps/ncps.log`. Nix runs as root and reads the cache settings
-directly from `/root/.config/nix/nix.conf`. The post-build hook uploads local
-outputs to this cache.
-Cached packages stay usable when the laptop is asleep. New misses need the
-Mac online, and source builds can still need network access. The relay only
-serves Nix binary cache requests, so installer and flake source downloads still
-need their usual access.
+On Brix, request `/nix-cache-info` on each port to check connectivity.
+Run `./tests/cache-relay` to verify a signed Linux package through both ports
+and the active generation in the local cache.
 
-Run `./tests/cache-relay` on Brix to verify an actual NixOS-signed Linux package
-through both ports and check that the local cache serves the activated generation.
-For a quick connectivity check, request `/nix-cache-info` on each port.
+## Shell and terminal
 
-### Recovering a Brix pod
+- Put local Fish settings in `~/.local.fish`. Fish reads
+  `~/.openai/shprofile/openai_env_vars` at runtime if available, sets
+  `PYTHONSAFEPATH=1`, and leaves Python environments to each checkout's direnv.
+- On Brix, Fish prefers Git/GitHub wrappers in `/opt/openai/og/bin` and
+  `/opt/openai/native/bin` when present. The launcher sets `XDG_DATA_HOME`
+  to `/root/code/.local/share` before Fish starts. This keeps `fish/fish_history`
+  and other XDG data on the persistent volume. Neovim defaults to the same
+  location so it can find plugins in bare SSH sessions.
+- On the Mac, Fish includes OpenAI, Homebrew, and Cargo paths. Alacritty
+  starts the managed Fish login shell. For other terminals, select
+  `~/.nix-profile/bin/fish` or change your login shell separately.
 
-Keep the Mac awake and run `brix-recover` from Fish on the Mac. The command waits for
-`codex-box-0` in `fleet-research-agent-hub-0`, namespace `isaact`, then runs
-`./bootstrap --yes` in the persistent `/root/code/dotfiles` checkout. You can
-also run `./bootstrap` there yourself. Both require the Mac relay.
+Alacritty uses all four styles of Hack Nerd Font Mono from
+`~/Library/Fonts/HomeManager`. If it falls back to Menlo, inspect
+`$TMPDIR/Alacritty-<pid>.log` while the process is running. Once macOS sees
+the family, test a fresh managed instance with
+`open -n "/Applications/Home Manager Apps/Alacritty.app"`.
 
-Bootstrap waits about 15 seconds for the reverse forward to reconnect.
-It checks `http://127.0.0.1:8502/nix-cache-info` before installing or building
-anything. If the check fails, look at the two Mac logs above and retry once
-the forward is up. A working SSH shell can come up before the forward does.
+## Buildkite OAuth
 
-During recovery, Nix fetches substitutes directly from the Mac, checks their
-NixOS signatures, and builds the remaining derivations on Brix. Automatic
-uploads stay disabled until Home Manager starts the local cache and uploads
-the generation. Subsequent builds use port 8501 as usual.
-
-Keep the Brix database in `~/code/.nix-cache/ncps`. It holds the local signing
-key pinned in `nix/modules/nix-brix.nix`. If the database was lost, verify the
-replacement key at `http://127.0.0.1:8501/pubkey`, update the pin and run
-`just switch`. Recovery ignores any old `bootstrap/` subdirectory.
-
-### Loading Nix in a fresh shell
-
-In Bash or Zsh, load the NixOS installer environment into your current shell:
+Authenticate on each machine with the managed `bk` CLI.
 
 ```sh
-. /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
-nix --version
-```
-
-In Fish, source the adjacent `nix-daemon.fish` file instead.
-Because shell profiles are untouched, repeat this in a fresh shell until you
-choose to add the source line yourself. Home Manager's Fish config loads Nix.
-
-The installer may report shell self-test warnings with `--no-modify-profile`:
-those shells have not sourced Nix yet. Verify `nix --version` after sourcing it.
-
-## 2. Select and inspect a profile
-
-On Brix, Fish prefers the OpenAI Git/GitHub wrappers in `/opt/openai/og/bin`,
-then `/opt/openai/native/bin`, ahead of Nix when those directories exist. Other
-Home Manager tools remain available from the Nix profile.
-
-On the Mac, Fish includes the OpenAI helper and Homebrew paths, with Cargo appended.
-Fish loads `~/.openai/shprofile/openai_env_vars` at runtime when readable and sets
-`PYTHONSAFEPATH=1`. This machine-owned file stays outside the Nix store.
-Buildkite credentials come from the CLI's OAuth store as described below.
-The OpenAI Python venv is left to each checkout's direnv configuration.
-
-The Mac profile installs Alacritty and manages its TOML configuration. Home
-Manager copies macOS app bundles into `/Applications/Home Manager Apps` so they
-appear in Applications and can be indexed by Spotlight. Keep that directory
-exclusive to Home Manager: activation synchronizes and removes unmanaged files
-inside it. Any existing `/Applications/Alacritty.app` remains a separate install;
-remove that old copy after verifying the managed app. The profile also installs
-`nerd-fonts.hack` into `~/Library/Fonts/HomeManager` for macOS applications.
-Alacritty starts the Home Manager Fish login shell and selects regular, bold,
-italic, and bold italic from the Hack Nerd Font Mono family.
-
-If Alacritty falls back to Menlo, check `$TMPDIR/Alacritty-<pid>.log` while
-the affected process is running. Once macOS can see Hack Nerd Font Mono,
-use `open -n "/Applications/Home Manager Apps/Alacritty.app"` to test a fresh
-process while keeping existing terminals open.
-
-In Bash or Zsh, run these commands from the root of the Git checkout.
-
-```sh
-source ./nix/host.sh
-dotfiles_profile=$(host_profile)
-nix flake show .
-nix flake check . --all-systems --no-build
-```
-
-`--no-build` evaluates the checks for all supported systems. It does not prove
-that the packages build or that runtime tests pass. Actual macOS builds require
-a Mac or a configured macOS builder.
-
-Nix reads the working copies of Git-tracked files. Use `git add` for new
-source files before building. Edits to tracked files work without staging
-or committing. Untracked files and the `.git` directory stay out of the
-flake source. Keep secrets out of tracked files because Nix copies them
-into its store.
-
-The lockfile fixes exact versions. None of the build/switch commands below
-update it. `home.stateVersion = "22.05"` preserves compatibility defaults from
-the original configuration; it is not a package version and should not be bumped
-as part of routine upgrades.
-
-## 3. Build without activating
-
-Run the Home Manager CLI from this flake's pinned input:
-
-```sh
-nix run .#home-manager -- build --flake ".#$dotfiles_profile"
-ls -la result/home-files
-less result/home-files/.gitconfig
-less result/home-files/.tmux.conf
-```
-
-`result` points to the generated environment in `/nix/store`. Your live dotfiles
-are unchanged. The full checks also build the profile and run Neovim and Fish
-checks in temporary homes:
-
-```sh
-nix flake check .
-```
-
-The editor check loads the configured plugins, parsers, queries, mappings, and
-optional language-server settings. It does not require installed language servers.
-Test language-server behavior with your projects' toolchains after activation.
-
-## 4. Migrating existing dotfiles
-
-Before the first switch, review your existing Git config. Preserve machine/work
-identity, credential helpers, and includes in `~/.gitconfig.local`. Do not overwrite
-existing local override files. Home Manager does not manage `~/.config/gh` or SSH
-keys, and does not run any authentication setup.
-
-If `~/.config/nvim` is a symlink, move the link itself to a backup before
-switching. Also move aside any existing `~/.config/nvim/init.vim`. Activation
-checks both conditions to avoid writing through a symlink into the checkout
-or leaving Neovim with competing init files.
-
-For other conflicts, inspect `result/home-files` and back up the files you
-want Home Manager to replace. Preserve settings supplied by the machine
-image. Bootstrap requests timestamped backups for conflicting files.
-
-## 5. Preview, then switch when ready
-
-```sh
-nix run .#home-manager -- -n switch --flake ".#$dotfiles_profile"
-# The following command activates the new dotfiles:
-nix run .#home-manager -- switch --flake ".#$dotfiles_profile"
-```
-
-Run activation as root on Brix and as `isaact` on the Mac.
-
-After switching, open Fish explicitly:
-
-```sh
-"$HOME/.nix-profile/bin/fish"
-```
-
-Login-shell changes are deliberately separate. You can configure your terminal
-to start the profile's Fish binary without changing `/etc/shells` or `chsh`.
-
-Check `type -a nvim fish git`, start tmux, and open representative Python, Rust,
-C++, and Lua projects. Home Manager does not install LLVM/Clang, compilers,
-language servers, or standalone Python/Node/Rust toolchains. Neovim uses
-`clangd`, `pyright-langserver`, `rust-analyzer`, and `lua-language-server` from
-PATH, or the executable paths in `lsp-local.lua`. Missing servers do not autostart;
-syntax highlighting and non-LSP completion remain available. Launch Neovim from
-the project's environment, and restart it after installing a server or changing
-PATH. Plugins and precompiled Tree-sitter parsers remain Nix-managed; their build
-dependencies are separate from the tools installed into your home environment.
-
-C++ still needs a suitable `compile_commands.json`. Rust
-uses `rust-project.json` when present at the project root, otherwise normal
-Cargo discovery. Python uses your project's Python environment. The tools do
-not replace project build systems or install CUDA.
-
-## Local overrides
-
-### Fish history and Neovim plugins on Brix
-
-The `brix-root` profile sets `XDG_DATA_HOME=/root/code/.local/share`, keeping
-Fish history at `/root/code/.local/share/fish/fish_history` on the persistent
-volume. Other apps using XDG data directories also store their data there.
-The Fish launcher sets the variable before Fish starts, because setting it in
-`config.fish` is too late for Fish's own data directory. Neovim defaults to
-the same location so it can find its plugins even in a bare SSH session.
-The Mac keeps the default data location. After pod recreation, rerun
-`./bootstrap` to restore the packages and configuration. Existing data
-stays on the volume.
-
-### Buildkite OAuth
-
-Home Manager installs the pinned `bk` CLI, including during bootstrap recovery.
-Authenticate separately on each machine:
-
-```sh
+# Mac
 bk auth login --org openai-mono --scopes "read_only write_builds"
-```
 
-On Brix, use the device flow:
-
-```sh
+# Brix
 bk auth login --org openai-mono --scopes "read_only write_builds" --device
 ```
 
-The Brix profile configures `bk` to keep its OAuth access and refresh tokens in
-`/root/code/.buildkite/credentials.json`, on the persistent volume. The directory
-is private (`0700`) and the file is owner-readable/writable only (`0600`). This
-file contains unencrypted credentials: keep it out of source control and shared
-backups. The CLI writes refreshed tokens directly to this file, so pod recreation
-does not reset the login. Rerun bootstrap to restore the CLI and shell hooks; no
-login is needed unless the credentials have expired or been revoked. The wrapper
-also supplies the default organization if the pod's `bk.yaml` has been lost.
-`bk auth logout` removes the persisted login.
+The Mac uses Keychain. On Brix the wrapper defaults to `openai-mono` and
+sets `BUILDKITE_CREDENTIAL_STORE=shm` with `BUILDKITE_CREDENTIAL_STORE_PATH`
+pointing to `/root/code/.buildkite/credentials.json`. Environment overrides
+take precedence. The CLI and token helper share this persistent login across
+pod restarts. Log in again if credentials expire or get revoked. Use
+`bk auth logout` to remove them.
 
-The Mac keeps the native keychain. The Brix wrapper uses the
-CLI's `BUILDKITE_CREDENTIAL_STORE=shm` backend with
-`BUILDKITE_CREDENTIAL_STORE_PATH` pointing at the persistent file; these defaults
-can be explicitly overridden in the environment. The token helper uses the same
-managed CLI, so it reads and refreshes the same store as interactive `bk` commands.
+**Brix stores access and refresh tokens unencrypted.** Keep the directory
+private (`0700`), the file owner-only (`0600`), and both out of Git and
+shared backups. Sandboxed commands need access to read and refresh the store.
 
-After activating this configuration, Fish and Bash login shells export
-`BUILDKITE_API_KEY` and `BUILDKITE_TOKEN` from the OAuth store. Fish checks token
-expiry before commands; Bash checks at login-shell startup. Run
-`buildkite_refresh --force` to refresh an existing shell manually.
-An inherited `BUILDKITE_API_TOKEN` is cleared after a successful refresh so it
-cannot disable the CLI's own OAuth refresh. Failed refreshes clear stale exports.
+Fish checks expiry before commands. Bash checks at login. Both export
+`BUILDKITE_API_KEY` and `BUILDKITE_TOKEN`, clear stale exports on failure,
+and clear inherited `BUILDKITE_API_TOKEN` on success so OAuth can refresh.
+Run `buildkite_refresh --force` to refresh an existing shell. Already running
+programs retain their own environment.
 
-The Bash hook is appended after existing `.bash_profile` contents, with a one-time
-backup at `.bash_profile.before-buildkite-oauth`. It preserves OpenAI's startup
-loader. Tokens are never evaluated by Nix or saved into this repository; the old
-`~/.config/buildkite/api-token` file is no longer read. Programs already running
-retain their original environment and must obtain fresh credentials themselves.
+Activation appends the Bash hook to `~/.bash_profile` and sets
+`features.shell_snapshot = false` in an existing `~/.codex/config.toml` so
+new Codex sessions load fresh tokens. Activation backs up each existing file
+once with a `.before-buildkite-oauth` suffix when changing it. In an older
+session, source `~/.config/buildkite/oauth-env.sh` before Buildkite commands
+or restart.
 
-Activation also sets `features.shell_snapshot = false` in an existing Codex
-configuration (backing it up once to `config.toml.before-buildkite-oauth`). New
-Codex sessions then run normal shell startup for each command instead of reusing
-expiring credentials from a snapshot. Existing Codex sessions can source
-`~/.config/buildkite/oauth-env.sh` before Buildkite commands until restarted.
-Sandboxed commands still need permission to access the CLI's credential store and
-to write refreshed credentials; this setup does not change sandbox permissions.
+## Neovim
 
-- `~/.local.fish`: sourced after the shared Fish configuration.
-- `~/.gitconfig.local`: included after the shared Git settings and Perforce include.
-- `~/.config/nvim/lsp-local.lua`: return a table of per-server overrides, for example:
+Both `vim` and `nvim` launch Neovim. Edit settings in `nvim/init.vim` and
+manage plugins and compiled Tree-sitter parsers in `nix/modules/neovim.nix`.
+Run `just switch` and restart Neovim after changes. Test clipboard forwarding
+over SSH with a terminal that supports OSC 52. macOS uses its native clipboard.
+
+Launch Neovim in the project environment. Supply compilers, toolchains, and
+language servers there. Only available servers autostart. Highlighting and
+non-LSP completion work independently. Restart after PATH changes.
+
+- `clangd` needs a suitable `compile_commands.json`.
+- `rust-analyzer` uses `rust-project.json` at the project root when present,
+  otherwise Cargo discovery.
+- `lua-language-server` and `pyright-langserver` also come from PATH.
+
+Override server settings locally in `~/.config/nvim/lsp-local.lua`.
 
 ```lua
 return {
@@ -309,46 +225,23 @@ return {
 }
 ```
 
-Home Manager automatically installs the Python worktree helper from
-`nvim/lsp-monorepo.lua` as `~/.config/nvim/lua/dotfiles/python.lua`. Neovim loads
-it before `lsp-local.lua`, so local overrides still take precedence. Run
-`just switch` and restart Neovim after changing the helper. Bootstrap restores the helper
-after pod recreation.
-The helper selects the nearest ancestor `.venv/bin/python`, stopping at the
-checkout's `.git` file or directory. In oaipkg checkouts it also discovers source
-roots from the available `lib`, `project`, `model-runner`, `api`, and `oaipackaging` manifests,
-including `src` layouts. All paths come from the file's own checkout, so sibling
-worktrees remain independent even when you open them from an unrelated directory.
-Project Pyright settings and open-file diagnostics still apply.
+Home Manager installs `nvim/lsp-monorepo.lua` as
+`~/.config/nvim/lua/dotfiles/python.lua`. It loads before local overrides and
+selects the nearest `.venv/bin/python` within the file's Git checkout.
+In oaipkg worktrees it discovers source roots from `lib`, `project`,
+`model-runner`, `api`, and `oaipackaging` manifests, including `src` layouts.
+Project Pyright settings and open-file diagnostics still apply. The helper
+skips automatic oaipkg setup and repair. Install third-party dependencies
+and native extensions through your project workflow.
 
-Source paths let Pyright navigate first-party code without installing or building
-it; they do not provide third-party dependencies or native extensions. Install
-those through the project's documented `oaipkg installoai PROJECT` or
-`applied pkg install PROJECT` workflow in its environment when needed. Opening
-Neovim does not trigger oaipkg bootstrap or missing-package repair.
-Use `:LspInfo` to inspect the attached server and project root, and
-`:lua print(vim.inspect(vim.lsp.get_clients({bufnr=0})[1].config.settings.python))`
-to inspect the interpreter and source paths.
-
-Both `vim` and `nvim` start Neovim. Edit settings and mappings in `nvim/init.vim`
-and manage plugins and parsers in `nix/modules/neovim.nix`. Run `just switch`
-after editing managed files. Nix supplies the compiled parsers, so installation
-is disabled at runtime.
-The pinned LSP plugin still supports the existing setup API and emits its upstream
-deprecation notice. Migrating that API and the rewritten Tree-sitter API can be
-done separately from this portability change.
-
-Clipboard forwarding on headless boxes depends on your terminal's OSC 52 support;
-test it over your usual SSH connection. macOS uses its native clipboard support.
+Use `:LspInfo` to check the attached server and root. Inspect Pyright's
+interpreter and search paths in a Python buffer with
+`:lua print(vim.inspect(vim.lsp.get_clients({bufnr=0})[1].config.settings.python))`.
 
 ## Updates and rollback
 
-Run `just switch` from this checkout to build and activate the profile for the
-current platform and account. It uses the same checks as `./bootstrap` and
-needs no saved profile. An optional name, as in `just switch macbook`, must
-match the detected host. Brix builds locally.
-
-Update the main tools independently from the compatibility-pinned editor:
+For ordinary changes, run `just switch` from the checkout. To update the
+locked tools, test the new versions before activating.
 
 ```sh
 nix flake update nixpkgs home-manager
@@ -356,15 +249,11 @@ nix flake check .
 just switch
 ```
 
-Update `nixpkgs-editor` separately when deliberately upgrading the editor stack.
-Keep previous generations until the new one has been tested:
+Update `nixpkgs-editor` separately when upgrading the editor stack. Keep
+`home.stateVersion = "22.05"` for compatibility with existing settings.
 
-```sh
-home-manager generations
-```
-
-To restore one, run the `activate` script inside its listed store directory:
-`/nix/store/<previous-home-manager-generation>/activate`. This restores managed
-configuration and packages. Keep your own backups of application state and
-the original files from the first migration. Wait to garbage-collect the store
-until you have tested the new generation.
+To roll back, run `home-manager generations` and execute `activate` in the
+previous generation's listed store directory, e.g.
+`/nix/store/<previous-home-manager-generation>/activate`. Wait to garbage-collect
+until you've tested the replacement. Rollback restores managed configuration
+and packages. Keep separate backups of application state and original dotfiles.

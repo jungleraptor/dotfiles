@@ -124,11 +124,6 @@ experimental-features = nix-command flakes
         self.commands = [name for name, _, _ in self.events]
         return result
 
-    def leave_old_cache(self):
-        manifest = self.root / "home/code/.nix-cache/ncps/bootstrap/ncps-path"
-        manifest.parent.mkdir(parents=True)
-        manifest.write_text("/nix/store/old-ncps\n")
-
     def assert_brix_recovery(self, *args):
         self.invoke(self.bootstrap, *args)
         self.assertEqual(self.commands, ["curl", "install", "nix", "activate"])
@@ -153,13 +148,11 @@ experimental-features = nix-command flakes
     def test_linux_x86_root_defaults_to_brix_recovery(self):
         self.assert_brix_recovery()
 
-    def test_explicit_brix_ignores_old_cache(self):
-        self.leave_old_cache()
+    def test_brix_accepts_yes_before_or_after_the_profile(self):
         self.assert_brix_recovery("--yes", "brix-root")
         self.assert_brix_recovery("brix-root", "--yes")
 
-    def test_missing_or_invalid_relay_stops_before_install_even_with_old_cache(self):
-        self.leave_old_cache()
+    def test_missing_or_invalid_relay_stops_before_install(self):
         for failure in ("curl", "empty", "wrong-store"):
             with self.subTest(failure=failure):
                 result = self.invoke(self.bootstrap, failure=failure, status=None)

@@ -28,7 +28,6 @@
       # Let direnv activate each checkout's venv; retain Python's safety setting.
       set -gx PYTHONSAFEPATH 1
     '';
-    interactiveShellInit = builtins.readFile ../../config.fish;
     shellInitLast = ''
       if test -r "$HOME/.local.fish"
         source "$HOME/.local.fish"
