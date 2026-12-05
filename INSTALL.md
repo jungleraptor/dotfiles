@@ -91,11 +91,6 @@ key pinned in `nix/modules/nix-brix.nix`. If the database was lost, verify the
 replacement key at `http://127.0.0.1:8501/pubkey`, update the pin and run
 `just switch`. Recovery ignores any old `bootstrap/` subdirectory.
 
-If a Brix checkout fails to build with an unsupported `fsmonitor--daemon.ipc`
-file, Git has put a socket in the directory Nix copies for a `path:` flake.
-Run `git config --local core.fsmonitor false` and `git fsmonitor--daemon stop`
-in the dotfiles checkout, then retry. This setting affects only this checkout.
-
 ### Loading Nix in a fresh shell
 
 In Bash or Zsh, load the NixOS installer environment into your current shell:
@@ -118,8 +113,7 @@ On Brix, Fish prefers the OpenAI Git/GitHub wrappers in `/opt/openai/og/bin`,
 then `/opt/openai/native/bin`, ahead of Nix when those directories exist. Other
 Home Manager tools remain available from the Nix profile.
 
-On this Mac, use `dotfiles_profile=macbook` in the commands below. Its Fish
-configuration includes the OpenAI helper and Homebrew paths, with Cargo appended.
+On the Mac, Fish includes the OpenAI helper and Homebrew paths, with Cargo appended.
 Fish loads `~/.openai/shprofile/openai_env_vars` at runtime when readable and sets
 `PYTHONSAFEPATH=1`. This machine-owned file stays outside the Nix store.
 Buildkite credentials come from the CLI's OAuth store as described below.
@@ -135,21 +129,24 @@ remove that old copy after verifying the managed app. The profile also installs
 for macOS applications. Alacritty starts the Home Manager Fish login shell and does not import
 the old external Doom One theme.
 
-The examples below use Bash/Zsh and the Brix profile:
+In Bash or Zsh, run these commands from the root of the Git checkout.
 
 ```sh
-dotfiles_profile=brix-root
-nix flake show "path:$PWD"
-nix flake check "path:$PWD" --all-systems --no-build
+source ./nix/host.sh
+dotfiles_profile=$(host_profile)
+nix flake show .
+nix flake check . --all-systems --no-build
 ```
 
 `--no-build` evaluates the checks for all supported systems. It does not prove
 that the packages build or that runtime tests pass. Actual macOS builds require
 a Mac or a configured macOS builder.
 
-`path:$PWD` includes the new files while they are still untracked. Once the new
-files are added to Git, `.` can be used instead. Keep secrets outside this
-checkout: Nix copies configuration sources into its store.
+Nix reads the working copies of Git-tracked files. Use `git add` for new
+source files before building. Edits to tracked files work without staging
+or committing. Untracked files and the `.git` directory stay out of the
+flake source. Keep secrets out of tracked files because Nix copies them
+into its store.
 
 The lockfile fixes exact versions. None of the build/switch commands below
 update it. `home.stateVersion = "22.05"` preserves compatibility defaults from
@@ -161,7 +158,7 @@ as part of routine upgrades.
 Run the Home Manager CLI from this flake's pinned input:
 
 ```sh
-nix run "path:$PWD#home-manager" -- build --flake "path:$PWD#$dotfiles_profile"
+nix run .#home-manager -- build --flake ".#$dotfiles_profile"
 ls -la result/home-files
 less result/home-files/.gitconfig
 less result/home-files/.tmux.conf
@@ -172,7 +169,7 @@ are unchanged. The full checks also build the profile and run Neovim and Fish
 checks in temporary homes:
 
 ```sh
-nix flake check "path:$PWD"
+nix flake check .
 ```
 
 The editor check loads the configured plugins, parsers, queries, mappings, and
@@ -198,9 +195,9 @@ image. Bootstrap requests timestamped backups for conflicting files.
 ## 5. Preview, then switch when ready
 
 ```sh
-nix run "path:$PWD#home-manager" -- -n switch --flake "path:$PWD#$dotfiles_profile"
+nix run .#home-manager -- -n switch --flake ".#$dotfiles_profile"
 # The following command activates the new dotfiles:
-nix run "path:$PWD#home-manager" -- switch --flake "path:$PWD#$dotfiles_profile"
+nix run .#home-manager -- switch --flake ".#$dotfiles_profile"
 ```
 
 Run activation as root on Brix and as `isaact` on the Mac.
@@ -346,10 +343,9 @@ match the detected host. Brix builds locally.
 Update the main tools independently from the compatibility-pinned editor:
 
 ```sh
-nix flake update nixpkgs home-manager --flake "path:$PWD"
-nix flake check "path:$PWD"
-home-manager build --flake "path:$PWD#$dotfiles_profile"
-home-manager switch --flake "path:$PWD#$dotfiles_profile"
+nix flake update nixpkgs home-manager
+nix flake check .
+just switch
 ```
 
 Update `nixpkgs-editor` separately when deliberately upgrading the editor stack.

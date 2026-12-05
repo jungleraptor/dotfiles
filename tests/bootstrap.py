@@ -139,7 +139,7 @@ experimental-features = nix-command flakes
         self.assertEqual(probe[1][probe[1].index("--retry-delay") + 1], "1")
         self.assertLessEqual(float(probe[1][probe[1].index("--max-time") + 1]), 2)
         self.assertEqual(install[1], ["--yes"] if "--yes" in args else [])
-        self.assertTrue(any(arg.endswith("#homeConfigurations.brix-root.activationPackage") for arg in build[1]))
+        self.assertIn(f"{self.root}#homeConfigurations.brix-root.activationPackage", build[1])
         for _, _, config in (install, build, activate):
             actual = settings(config)
             for key, value in {
@@ -192,8 +192,7 @@ experimental-features = nix-command flakes
                 self.invoke(self.bootstrap, *args, failure="curl")
                 self.assertEqual(self.commands, ["install", "nix", "activate"])
                 _, build, activate = self.events
-                self.assertTrue(any(arg.endswith("#homeConfigurations.macbook.activationPackage")
-                                    for arg in build[1]))
+                self.assertIn(f"{self.root}#homeConfigurations.macbook.activationPackage", build[1])
                 self.assertEqual(build[2], self.env["NIX_CONFIG"])
                 expected = settings(self.env["NIX_CONFIG"])
                 expected.update({"substituters": "", "extra-substituters": ""})
@@ -231,8 +230,7 @@ experimental-features = nix-command flakes
                     self.invoke_command("just", "switch", *args)
                     self.assertEqual(self.commands, ["nix"])
                     self.assertEqual(self.events[0][1], [
-                        "run", f"path:{self.root}#home-manager", "--", "switch",
-                        "--flake", f"path:{self.root}#{profile}",
+                        "run", ".#home-manager", "--", "switch", "--flake", f".#{profile}",
                     ])
 
     def test_switch_rejects_mismatches_before_running_nix(self):

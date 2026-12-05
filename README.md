@@ -5,8 +5,9 @@ on the Apple Silicon MacBook (`macbook`, as `isaact`) and x86-64 Brix box
 (`brix-root`, as `root`). Homebrew is optional.
 
 Run `./bootstrap` for the first install and `just switch` after editing the
-configuration. [INSTALL.md](INSTALL.md) covers setup, previewing changes, and
-rollback. Home Manager installs the editor and tmux plugins.
+configuration. Use `git add` for new source files so Nix can see them. Edits
+to tracked files work without staging. [INSTALL.md](INSTALL.md) covers setup,
+previewing changes, and rollback. Home Manager installs the editor and tmux plugins.
 
 Brix builds locally. Its persistent ncps cache fetches misses through a read-only
 relay on the MacBook. After a pod restart, keep the Mac online and run

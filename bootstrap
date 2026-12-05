@@ -89,7 +89,7 @@ trap 'exit 143' TERM
 
 NIX_CONFIG="$build_config" \
   nix --extra-experimental-features 'nix-command flakes' build --no-update-lock-file \
-    --out-link "$bootstrap_tmp/result" "path:$repo#homeConfigurations.$profile.activationPackage"
+    --out-link "$bootstrap_tmp/result" "$repo#homeConfigurations.$profile.activationPackage"
 
 NIX_CONFIG="$activation_config" \
 HOME_MANAGER_BACKUP_EXT="${HOME_MANAGER_BACKUP_EXT:-pre-bootstrap-$(date -u +%Y%m%dT%H%M%SZ)-$$}" \

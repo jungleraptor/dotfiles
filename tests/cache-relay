@@ -4,7 +4,7 @@
 set -euo pipefail
 repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
 key=$(cat "$repo/nix/nixos-cache-public-key")
-package=$(nix eval --raw "path:$repo#homeConfigurations.brix-root.pkgs.hello.outPath")
+package=$(nix eval --raw "$repo#homeConfigurations.brix-root.pkgs.hello.outPath")
 
 # Query Brix first so a cold miss must pass through its configured upstream.
 for port in 8501 8502; do
