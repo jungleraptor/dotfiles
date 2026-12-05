@@ -52,6 +52,6 @@
       lightline-vim
       vim-fugitive
     ];
-    extraConfig = builtins.readFile ../../vimrc + "\n" + builtins.readFile ../../nvim/init.vim;
+    extraConfig = builtins.readFile ../../nvim/init.vim;
   };
 }

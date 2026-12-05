@@ -1,5 +1,19 @@
 " Plugins and parsers are supplied by Home Manager (nix/modules/neovim.nix).
 
+syntax on
+set shiftwidth=4 softtabstop=4 expandtab
+set relativenumber cursorline
+set ignorecase smartcase incsearch
+set noerrorbells visualbell
+set mouse=a
+set background=dark
+set laststatus=2 noshowmode
+let g:lightline = { 'colorscheme': 'one' }
+
+inoremap {<CR> {<CR>}<C-o>O
+nnoremap <silent> <C-j> <C-e>
+nnoremap <silent> <C-k> <C-y>
+
 " Space as <leader> key
 let g:mapleader = "\<Space>"
 
@@ -328,5 +342,3 @@ set termguicolors
 
 let g:doom_one_cursor_coloring = v:true
 colorscheme doom-one
-
-" Shared vimrc settings are loaded first by Home Manager.

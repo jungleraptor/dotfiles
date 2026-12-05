@@ -19,8 +19,8 @@ requires the Mac relay even when the local cache survived.
 - `flake.nix` / `flake.lock`: pinned Home Manager, Nixpkgs, and editor dependencies.
 - `home.nix`: shared modules and migration checks.
 - `nix/profiles/`: account, packages, paths, and other settings specific to each machine.
-- `nix/modules/`: Fish, Starship, direnv, fzf, Git, tmux, Neovim, and Vim configuration.
-- `nvim/init.vim` / `vimrc`: editor behavior, kept in Vimscript and Lua.
+- `nix/modules/`: Fish, Starship, direnv, fzf, Git, tmux, and Neovim configuration.
+- `nvim/init.vim`: editor settings and mappings. Both `vim` and `nvim` start Neovim.
 - `bootstrap` installs or reuses Nix and activates the profile. Use `nix/install` for Nix alone.
 - `tests/neovim.lua` / `nix/checks.nix`: checks that run without activating a profile.
 

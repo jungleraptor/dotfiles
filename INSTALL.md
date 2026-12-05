@@ -328,9 +328,10 @@ Use `:LspInfo` to inspect the attached server and project root, and
 `:lua print(vim.inspect(vim.lsp.get_clients({bufnr=0})[1].config.settings.python))`
 to inspect the interpreter and source paths.
 
-Neovim settings stay in `nvim/init.vim` and `vimrc`; plugin and parser lists live
-in `nix/modules/neovim.nix`. Rebuild/switch after editing managed files. Parser
-installation is disabled at runtime because Nix supplies the compiled parsers.
+Both `vim` and `nvim` start Neovim. Edit settings and mappings in `nvim/init.vim`
+and manage plugins and parsers in `nix/modules/neovim.nix`. Run `just switch`
+after editing managed files. Nix supplies the compiled parsers, so installation
+is disabled at runtime.
 The pinned LSP plugin still supports the existing setup API and emits its upstream
 deprecation notice. Migrating that API and the rewritten Tree-sitter API can be
 done separately from this portability change.

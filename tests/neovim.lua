@@ -12,6 +12,11 @@ local ok, err = pcall(function()
   assert(vim.fn.exists(':Git') == 2, 'Fugitive command missing')
   assert(vim.fn.exists('*lightline#update') == 1 or vim.fn.exists('g:loaded_lightline') == 1,
     'Lightline missing')
+  assert(vim.g.lightline.colorscheme == 'one', 'Lightline colorscheme changed')
+  assert(vim.o.expandtab and vim.o.shiftwidth == 4 and vim.o.softtabstop == 4, 'indentation changed')
+  assert(vim.fn.maparg('{<CR>', 'i') == '{<CR>}<C-O>O', 'brace mapping changed')
+  assert(vim.fn.maparg('<C-j>', 'n') == '<C-E>', 'scroll-down mapping changed')
+  assert(vim.fn.maparg('<C-k>', 'n') == '<C-Y>', 'scroll-up mapping changed')
   assert(vim.fn.maparg('<Space>f', 'n') == ':Files<CR>', 'file-search mapping changed')
 
   for _, language in ipairs({ 'c', 'cpp', 'fish', 'jsonnet', 'lua', 'starlark', 'rust', 'python', 'yaml' }) do

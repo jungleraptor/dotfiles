@@ -7,8 +7,9 @@
     ./nix/modules/git.nix
     ./nix/modules/tmux.nix
     ./nix/modules/neovim.nix
-    ./nix/modules/development.nix
   ];
+
+  home.file.".bazelrc".source = ./bazelrc;
 
   # Compatibility defaults, not the version of Nixpkgs/Home Manager to install.
   # Retain the value from the original Home Manager configuration.
