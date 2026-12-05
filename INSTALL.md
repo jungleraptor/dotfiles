@@ -233,15 +233,17 @@ not replace project build systems or install CUDA.
 
 ## Local overrides
 
-### Fish history on Brix
+### Fish history and Neovim plugins on Brix
 
 The `brix-root` profile sets `XDG_DATA_HOME=/root/code/.local/share`, keeping
 Fish history at `/root/code/.local/share/fish/fish_history` on the persistent
 volume. Other apps using XDG data directories also store their data there.
 The Fish launcher sets the variable before Fish starts, because setting it in
-`config.fish` is too late for Fish's own data directory. The Mac keeps the
-default data location. After pod recreation, rerun `./bootstrap` to restore
-the packages and configuration; existing data stays on the volume.
+`config.fish` is too late for Fish's own data directory. Neovim defaults to
+the same location so it can find its plugins even in a bare SSH session.
+The Mac keeps the default data location. After pod recreation, rerun
+`./bootstrap` to restore the packages and configuration. Existing data
+stays on the volume.
 
 ### Buildkite OAuth
 

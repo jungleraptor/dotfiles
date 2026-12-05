@@ -16,6 +16,14 @@
 
   xdg.dataHome = "/root/code/.local/share";
 
+  # Bare SSH commands can start Neovim without the session variables that
+  # point it to Home Manager's plugin directory. Honor explicit overrides.
+  programs.neovim.extraWrapperArgs = [
+    "--set-default"
+    "XDG_DATA_HOME"
+    config.xdg.dataHome
+  ];
+
   # Fish resolves its data directory before reading config.fish, including
   # Home Manager's session variables. Set XDG_DATA_HOME before it starts.
   programs.fish.package = pkgs.symlinkJoin {
