@@ -14,8 +14,9 @@ automatically. An optional profile argument must match the machine and account.
 Review [existing dotfiles](#migrating-existing-dotfiles) before activating.
 To preview changes first, see [manual setup](#manual-install-and-preview).
 
-For Brix, keep the Mac awake and check that `brix ssh` on the Mac can reach
-`codex-box-0`. After a pod restart, use [Brix recovery](#recovering-a-brix-pod).
+For Brix, provision the [cache signing key](#brix-cache-signing-key), keep the
+Mac awake, and check that `brix ssh` on the Mac can reach `codex-box-0`.
+After a pod restart, use [Brix recovery](#recovering-a-brix-pod).
 
 ```sh
 ./bootstrap
@@ -110,10 +111,16 @@ During recovery, Nix pulls substitutes directly from the Mac, checks NixOS
 signatures, and builds the rest on Brix. Automatic uploads stay disabled until
 Home Manager starts the local cache and uploads the generation.
 
-**Preserve `~/code/.nix-cache/ncps/db.sqlite` on Brix.** It holds the signing
-key for the local cache. If lost, verify the replacement public key at
-`http://127.0.0.1:8501/pubkey` on Brix, update the pin in
-`nix/modules/nix-brix.nix`, and run `just switch`.
+### Brix cache signing key
+
+Keep `~/code/.nix-cache/signing-key` on the persistent Brix volume and back it
+up securely. On a new box, restore this root-owned file with mode `0600` before
+bootstrap. A pod restart normally preserves it. Home Manager checks that it
+matches `nix/brix-cache-public-key` before changing the cache service.
+
+ncps reads this file at startup and also stores a copy in its database. Treat
+both as secrets. Only the public key belongs in Git. If rebuilding the cache,
+keep the signing key and replace only the stopped service's `ncps-v2` directory.
 
 ### How Brix gets Nix packages
 
@@ -124,17 +131,17 @@ Brix Nix
   -> https://cache.nixos.org
 ```
 
-- On the Mac, two per-login launch agents serve `~/code/.nix-cache/ncps`
+- On the Mac, two per-login launch agents serve `~/code/.nix-cache/ncps-v2`
   and maintain the SSH forward. The cache runs hourly cleanup with a 10G
   target. Both listeners bind to loopback. The Mac keeps its own Nix settings.
-- On Brix, Supervisor runs ncps and logs to `~/code/.nix-cache/ncps/ncps.log`.
+- On Brix, Supervisor runs ncps and logs to `~/code/.nix-cache/ncps-v2/ncps.log`.
   `/root/.config/nix/nix.conf` selects port 8501 and a post-build hook uploads
   local outputs. Cached packages remain available while the Mac sleeps.
   Misses need the relay. Installer, flake, and source downloads still need
   their usual network access.
 
 The Mac preserves NixOS signatures. Brix verifies them against
-`nix/nixos-cache-public-key` before adding its own signature. ncps 0.9.4
+`nix/nixos-cache-public-key` before adding its own signature. ncps
 matches keys by upstream hostname. Keep `http://cache.nixos.org` as the Brix
 upstream and `HTTP_PROXY=http://127.0.0.1:8502` scoped to that process. This
 routes HTTP through SSH. A localhost upstream would skip signature checks.
@@ -244,6 +251,16 @@ interpreter and search paths in a Python buffer with
 `:lua print(vim.inspect(vim.lsp.get_clients({bufnr=0})[1].config.settings.python))`.
 
 ## Updates and rollback
+
+For the 26.11 upgrade, run `just switch` on the Mac first. Keep it online for
+the cache relay, then run `just switch` on Brix. Both machines start fresh in
+`~/code/.nix-cache/ncps-v2` to avoid an [ncps migration bug](https://github.com/kalbasit/ncps/issues/1562).
+Brix keeps its signing identity and uploads the new generation. Other packages
+return to the caches as needed. Run `./tests/cache-relay` on Brix after switching.
+
+The old `~/code/.nix-cache/ncps` directories remain available for rollback.
+Keep them until you have verified the new caches and recovered any older local
+builds you still need. The old Brix database also contains the private key.
 
 For ordinary changes, run `just switch` from the checkout. To update the
 locked tools, test the new versions before activating.

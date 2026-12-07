@@ -2,7 +2,7 @@
 
 let
   home = config.home.homeDirectory;
-  data = "${home}/code/.nix-cache/ncps";
+  data = "${home}/code/.nix-cache/ncps-v2";
   logs = "${home}/Library/Logs";
   brix = [ "${pkgs.bash}/bin/bash" "${../brix-ssh}" ];
   publicKey = lib.removeSuffix "\n" (builtins.readFile ../nixos-cache-public-key);
@@ -10,15 +10,14 @@ let
     set -eu
     umask 077
     /bin/mkdir -p ${lib.escapeShellArg data}
-    export DATABASE_URL=${lib.escapeShellArg "sqlite:${data}/db.sqlite"}
-    ${pkgs.ncps}/bin/dbmate-ncps --no-dump-schema up
+    export CACHE_DATABASE_URL=${lib.escapeShellArg "sqlite:${data}/db.sqlite"}
+    ${pkgs.ncps}/bin/ncps migrate up
     # Preserve the NixOS signatures so neither Brix nor a fresh bootstrap
     # needs to trust a machine-specific signing key from this Mac.
     exec ${pkgs.ncps}/bin/ncps --log-level=warn serve \
       --server-addr=127.0.0.1:8501 \
       --cache-hostname=macbook \
       --cache-storage-local=${lib.escapeShellArg data} \
-      --cache-database-url="$DATABASE_URL" \
       --cache-upstream-url=https://cache.nixos.org \
       --cache-upstream-public-key=${lib.escapeShellArg publicKey} \
       --cache-sign-narinfo=false \

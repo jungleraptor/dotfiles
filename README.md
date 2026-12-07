@@ -26,7 +26,9 @@ requires the Mac relay even when the local cache survived.
 
 Neovim uses a separately pinned Nixpkgs 25.11 package set to retain Neovim 0.11
 and the legacy Tree-sitter API. Plugins, parser sources, and native dependencies
-are pinned together. Normal packages and Home Manager follow 26.05.
+are pinned together. Home Manager and normal packages, including ncps, follow
+26.11. The [Brix signing key](INSTALL.md#brix-cache-signing-key) lives outside
+the disposable cache.
 
 Compilers, toolchains, and language servers are provided by the system or project
 environment. Neovim finds servers on PATH and only autostarts those available

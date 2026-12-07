@@ -4,15 +4,21 @@
 set -euo pipefail
 repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
 key=$(cat "$repo/nix/nixos-cache-public-key")
+brix_key=$(cat "$repo/nix/brix-cache-public-key")
+if [ "$(curl -fsS http://127.0.0.1:8501/pubkey)" != "$brix_key" ]; then
+  echo "Brix is serving a different signing key than nix/brix-cache-public-key." >&2
+  exit 1
+fi
 package=$(nix eval --raw "$repo#homeConfigurations.brix-root.pkgs.hello.outPath")
 
 # Query Brix first so a cold miss must pass through its configured upstream.
 for port in 8501 8502; do
   echo "Checking $package on port $port"
-  nix store verify --store "http://127.0.0.1:$port" \
+  nix store verify --refresh --store "http://127.0.0.1:$port" \
     --option trusted-public-keys "$key" --sigs-needed 1 "$package"
 done
 
 # This locally built generation is signed by Brix and must survive a disconnect.
 generation=$(readlink -f "$HOME/.local/state/home-manager/gcroots/current-home")
-nix store verify --store http://127.0.0.1:8501 --sigs-needed 1 "$generation"
+nix store verify --refresh --store http://127.0.0.1:8501 \
+  --option trusted-public-keys "$brix_key" --sigs-needed 1 "$generation"
