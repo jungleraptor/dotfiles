@@ -153,9 +153,14 @@ and the active generation in the local cache.
   to `/root/code/.local/share` before Fish starts. This keeps `fish/fish_history`
   and other XDG data on the persistent volume. Neovim defaults to the same
   location so it can find plugins in bare SSH sessions.
-- On the Mac, Fish includes OpenAI, Homebrew, and Cargo paths. Alacritty
-  starts the managed Fish login shell. For other terminals, select
-  `~/.nix-profile/bin/fish` or change your login shell separately.
+- On the Mac, Fish includes OpenAI, Homebrew, and Cargo paths. Each new
+  Alacritty window runs `ssh codex-dev` once in the managed Fish login shell.
+  The SSH alias creates or attaches to the remote `codex` tmux session.
+  Press `Ctrl-a`, then `d` to detach and return to local Fish. If SSH fails,
+  you also get a local prompt. Run `ssh codex-dev` there to reconnect.
+  To start locally, run `alacritty -e ~/.nix-profile/bin/fish --login`.
+  For other terminals, select `~/.nix-profile/bin/fish` or change your login
+  shell separately.
 
 Alacritty uses all four styles of Hack Nerd Font Mono from
 `~/Library/Fonts/HomeManager`. If it falls back to Menlo, inspect

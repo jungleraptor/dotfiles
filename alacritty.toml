@@ -1,6 +1,6 @@
 [terminal.shell]
 program = "/Users/isaact/.nix-profile/bin/fish"
-args = ["--login"]
+args = ["--login", "--init-command", "ssh codex-dev"]
 
 [font]
 size = 12.0
