@@ -3,6 +3,8 @@
 set -euo pipefail
 unset BUILDKITE_API_TOKEN
 export BUILDKITE_ORGANIZATION_SLUG=openai-mono
+# Buildkite telemetry can disconnect a sandboxed login shell before startup completes.
+export BK_TELEMETRY=false
 
 command -v bk >/dev/null 2>&1 || exit 1
 # auth token only reads the store. An API request performs OAuth refresh on 401.
