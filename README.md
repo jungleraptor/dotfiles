@@ -38,6 +38,32 @@ pickers use `git worktree list` to find existing checkouts wherever they live.
 
 After `just switch`, press `Ctrl-a r` in an existing tmux server to reload the bindings.
 
+### Project-specific worktree setup
+
+When `Ctrl-a w` creates a Tigris worktree, setup runs in the new session's
+first pane. You can switch away while it runs. For branch `feature/foo`,
+the session starts in `~/code/tigris/.worktrees/feature/foo/tigris`. Tigris
+creates a pinned `openai` checkout beside it with a virtualenv for the pair.
+Fish starts after setup and direnv activates the environment.
+
+Opening an existing checkout skips setup, even if its session was closed.
+If setup fails, the pane keeps the error output and opens a shell. Run
+`tmux-worktrees setup` anywhere inside the linked Tigris checkout to retry.
+The OpenAI sibling is a separate Git worktree. Check both for changes before
+removing either one.
+
+To opt in another trusted project, add an entry to `worktreeProjects` in
+[`nix/modules/tmux.nix`](nix/modules/tmux.nix) and run `just switch`.
+The key is the directory name under `~/code`. Both settings are optional.
+
+- `environment` points to a TOML file relative to the source checkout.
+  The picker runs its `[setup].script` in Bash from the new checkout with
+  `CODEX_SOURCE_TREE_PATH` set to the source directory. Scripts can run
+  code from the selected branch. Use `.envrc` for activation in Fish since
+  exports in the setup process are temporary.
+- `nested = true` puts the checkout in `.worktrees/<branch>/<project>`,
+  leaving room for sibling repositories. The default is `.worktrees/<branch>`.
+
 ## Configuration map
 
 - `flake.nix` / `flake.lock`: pinned Home Manager, Nixpkgs, and editor dependencies.

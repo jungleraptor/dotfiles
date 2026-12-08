@@ -5,6 +5,12 @@
   ...
 }:
 let
+  worktreeProjects = {
+    tigris = {
+      environment = ".codex/environments/tigris.toml";
+      nested = true;
+    };
+  };
   tools = lib.makeBinPath [
     config.programs.tmux.package
     config.programs.fzf.package
@@ -15,6 +21,7 @@ let
       # Match the managed tmux server even in a plain SSH shell. Keep the
       # machine's Git wrappers ahead of the fallback Git executable.
       export PATH="${tools}:$PATH:${config.programs.git.package}/bin"
+      export TMUX_WORKTREE_PROJECTS=${lib.escapeShellArg (builtins.toJSON worktreeProjects)}
       exec ${lib.getExe pkgs.python3} ${../tmux.py} ${mode} "$@"
     '';
 in

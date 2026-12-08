@@ -1,9 +1,17 @@
 """Open projects and Git worktrees in tmux from a shell or a tmux popup."""
 
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
+import tomllib
+
+
+WORKTREE_PROJECTS = {
+    (Path.home() / "code" / name).resolve(): settings
+    for name, settings in json.loads(os.environ.pop("TMUX_WORKTREE_PROJECTS", "{}")).items()
+}
 
 
 def pick(prompt, choices):
@@ -70,7 +78,7 @@ def sessions():
         yield session, name, Path(path).resolve()
 
 
-def open_checkout(path, name):
+def open_checkout(path, name, command=()):
     # The starting directory identifies a checkout even after a branch or session
     # rename. A tmux session ID also avoids ambiguous prefix matches on names.
     used = set()
@@ -84,10 +92,8 @@ def open_checkout(path, name):
     while name in used:
         name = f"{base}-{suffix}"
         suffix += 1
-    return subprocess.check_output(
-        ["tmux", "new-session", "-d", "-P", "-F", "#{session_id}", "-s", name, "-c", path],
-        text=True,
-    ).strip()
+    args = ["tmux", "new-session", "-d", "-P", "-F", "#{session_id}", "-s", name, "-c", path]
+    return subprocess.check_output([*args, *command], text=True).strip()
 
 
 def sessionizer(directory=None):
@@ -132,6 +138,40 @@ def branch_checkout(repo, branch):
     return None
 
 
+def run_setup(repo, checkout, environment):
+    # Read the source definition even when the selected branch predates it.
+    definition = repo / environment
+    print(f"Running worktree setup from {definition}", flush=True)
+    try:
+        with definition.open("rb") as file:
+            script = tomllib.load(file)["setup"]["script"]
+        if not isinstance(script, str) or not script.strip():
+            raise ValueError("expected a nonempty [setup].script")
+        result = subprocess.run(
+            ["bash", "-c", script],
+            cwd=checkout,
+            env={**os.environ, "CODEX_SOURCE_TREE_PATH": str(repo)},
+        )
+        return result.returncode
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"Cannot run setup from {definition}: {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 130
+
+
+def retry_setup():
+    root = subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True)
+    checkout = Path(root.rstrip("\n")).resolve()
+    repo = worktrees(checkout)[0][0]
+    if checkout == repo:
+        raise SystemExit("Run tmux-worktrees setup inside a linked worktree.")
+    environment = WORKTREE_PROJECTS.get(repo, {}).get("environment")
+    if not environment:
+        raise SystemExit(f"No worktree setup configured for {repo}.")
+    return run_setup(repo, checkout, environment)
+
+
 def choose_worktree():
     repo = pick("Project", [(p.name, p) for p in projects() if (p / ".git").exists()])
     git = ["git", "-C", repo]
@@ -148,21 +188,35 @@ def choose_worktree():
             [*git, "check-ref-format", "--branch", branch], check=True, stdout=subprocess.DEVNULL
         )
 
+    command = ()
     checkout = None if new else branch_checkout(repo, branch)
     if checkout is None:
+        project = WORKTREE_PROJECTS.get(repo.resolve(), {})
         path = repo / ".worktrees" / branch
         if path.exists():
             raise SystemExit(f"Refusing to reuse an existing directory: {path}")
+        if project.get("nested"):
+            path /= repo.name
         args = ["-b", branch, path] if new else [path, branch]
         subprocess.run([*git, "worktree", "add", *args], check=True)
         checkout = branch_checkout(repo, branch)
+        if environment := project.get("environment"):
+            # Pass argv directly. The tmux server may predate this picker/config.
+            command = (sys.executable, Path(__file__).resolve(), "setup-pane", repo, environment)
 
     if checkout is None or not checkout[0].is_dir():
         raise SystemExit(f"Missing checkout for {branch}. Check git worktree list in {repo}.")
-    return open_checkout(*checkout)
+    return open_checkout(*checkout, command=command)
 
 
 def main():
+    if sys.argv[1] == "setup-pane":
+        if run_setup(Path(sys.argv[2]), Path.cwd(), sys.argv[3]):
+            print("Worktree setup failed. Retry with: tmux-worktrees setup", flush=True)
+        shell = os.environ["SHELL"]
+        os.execl(shell, shell, "-l")
+    if sys.argv[1:] == ["worktrees", "setup"]:
+        sys.exit(retry_setup())
     session = sessionizer(*sys.argv[2:]) if sys.argv[1] == "sessionizer" else choose_worktree()
     client = os.environ.get("TMUX_PICKER_CLIENT")
     if client or os.environ.get("TMUX"):

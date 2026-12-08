@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Exercise both pickers with a private tmux server and Git repo."""
 
+import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 
@@ -22,8 +24,14 @@ class PickerTests(unittest.TestCase):
         self.repo.mkdir(parents=True)
         self.env = dict(HOME=str(self.home), TMUX_TMPDIR=str(self.home),
                         PATH=f"{self.home}:{os.environ['PATH']}",
-                        REAL_TMUX=shutil.which("tmux"), SHELL=shutil.which("bash"),
+                        REAL_TMUX=shutil.which("tmux"), SHELL=str(self.home / "shell"),
+                        HISTFILE=os.devnull,
                         TERM="xterm-256color", GIT_CONFIG_NOSYSTEM="1")
+        # Keep machine-specific login scripts out of pane output.
+        self.stub("shell", '''
+import os
+os.execlp("bash", "bash", "--noprofile", "--norc", "-i")
+''')
         self.stub("fzf", r'''
 from pathlib import Path
 import sys
@@ -67,8 +75,8 @@ else:
         path.write_text(f"#!{sys.executable}\n{body}")
         path.chmod(0o755)
 
-    def run_cmd(self, *args, stdin=""):
-        return subprocess.check_output(args, cwd=self.repo, env=self.env, text=True,
+    def run_cmd(self, *args, stdin="", cwd=None):
+        return subprocess.check_output(args, cwd=cwd or self.repo, env=self.env, text=True,
                                        input=stdin, timeout=15).strip()
 
     def pick(self, mode, *choices, stdin=""):
@@ -106,6 +114,65 @@ else:
         self.assertEqual(self.pick("sessionizer", "topic"), opened)
         self.run_cmd("tmux", "kill-session", "-t", opened[0])
         self.assertEqual(self.pick("sessionizer", "topic")[1], checkout)
+
+    def configure(self, script, nested=False):
+        # Only the source checkout has this untracked environment.
+        definition = self.repo / "my setup.toml"
+        definition.write_text(f"[setup]\nscript = {json.dumps(script)}\n")
+        self.env["TMUX_WORKTREE_PROJECTS"] = json.dumps({
+            "project": {"environment": definition.name, "nested": nested}
+        })
+
+    def wait_for_shell(self, session):
+        # A command sent to the pane must reach an interactive prompt even on failure.
+        ready = self.home / "ready"
+        ready.unlink(missing_ok=True)
+        self.run_cmd("tmux", "send-keys", "-t", session, f"touch '{ready}'", "Enter")
+        deadline = time.monotonic() + 5
+        while not ready.exists():
+            if time.monotonic() > deadline:
+                self.fail(self.run_cmd("tmux", "capture-pane", "-pt", session))
+            time.sleep(0.05)
+
+    def test_nested_setup_only_on_creation(self):
+        self.pick("sessionizer", "project")  # Server predates configuration.
+        self.configure('echo "$CODEX_SOURCE_TREE_PATH $PWD" >> runs', nested=True)
+        opened = self.pick("worktrees", "project", "[new branch]", stdin="feature/topic\n")
+        session, checkout = opened
+        self.assertEqual(checkout, self.repo / ".worktrees/feature/topic/project")
+        self.wait_for_shell(session)
+        self.assertEqual(self.pick("worktrees", "project", "topic"), opened)
+        self.assertEqual(self.pick("sessionizer", "topic"), opened)
+        self.run_cmd("tmux", "kill-session", "-t", session)
+        reopened, _ = self.pick("worktrees", "project", "topic")
+        self.wait_for_shell(reopened)
+        self.assertEqual((checkout / "runs").read_text(), f"{self.repo} {checkout}\n")
+        self.assertFalse((self.repo / "runs").exists())
+
+    def test_failed_setup_and_retry_from_subdirectory(self):
+        self.configure("exit 42")
+        self.run_cmd("git", "branch", "review")
+        session, checkout = self.pick("worktrees", "project", "review")
+        self.assertEqual(checkout, self.repo / ".worktrees/review")
+        self.wait_for_shell(session)
+        self.assertIn("tmux-worktrees setup", self.run_cmd("tmux", "capture-pane", "-pt", session))
+        self.configure('echo "$CODEX_SOURCE_TREE_PATH" > retried')
+        subdir = checkout / "subdir"
+        subdir.mkdir()
+        self.run_cmd(sys.executable, PICKER, "worktrees", "setup", cwd=subdir)
+        self.assertEqual((checkout / "retried").read_text().strip(), str(self.repo))
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.run_cmd(sys.executable, PICKER, "worktrees", "setup")
+        self.assertFalse((self.repo / "retried").exists())
+
+    def test_invalid_environment_leaves_shell_open(self):
+        self.configure("exit 0")
+        (self.repo / "my setup.toml").write_text("[setup")
+        session, _ = self.pick("worktrees", "project", "[new branch]", stdin="broken\n")
+        self.wait_for_shell(session)
+        output = self.run_cmd("tmux", "capture-pane", "-pt", session)
+        self.assertIn("Cannot run setup", output)
+        self.assertIn("tmux-worktrees setup", output)
 
     def test_external_worktree_with_spaces(self):
         external = self.home / "external review"
