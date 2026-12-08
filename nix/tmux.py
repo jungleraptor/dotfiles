@@ -90,7 +90,13 @@ def open_checkout(path, name):
     ).strip()
 
 
-def sessionizer():
+def sessionizer(directory=None):
+    if directory is not None:
+        path = Path(directory).expanduser().resolve()
+        if not path.is_dir():
+            raise SystemExit(f"Directory not found: {path}")
+        return open_checkout(path, path.name)
+
     folders = {}
     for project in projects():
         root = project.resolve()
@@ -157,7 +163,7 @@ def choose_worktree():
 
 
 def main():
-    session = sessionizer() if sys.argv[1] == "sessionizer" else choose_worktree()
+    session = sessionizer(*sys.argv[2:]) if sys.argv[1] == "sessionizer" else choose_worktree()
     client = os.environ.get("TMUX_PICKER_CLIENT")
     if client or os.environ.get("TMUX"):
         command = ["switch-client"]

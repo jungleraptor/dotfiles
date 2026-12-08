@@ -87,6 +87,16 @@ else:
         self.assertEqual(self.pick("worktrees", "project", "main"), project)
         self.assertEqual(self.pick("sessionizer", "custom"), project)
 
+    def test_direct_project_launch_skips_picker_and_reuses_renamed_session(self):
+        target = self.home / "target"
+        self.run_cmd(sys.executable, PICKER, "sessionizer", self.repo)
+        session, path = target.read_text().strip().split("\t")
+        self.assertEqual(Path(path), self.repo)
+        self.run_cmd("tmux", "rename-session", "-t", session, "custom")
+        target.unlink()
+        self.run_cmd(sys.executable, PICKER, "sessionizer", self.repo)
+        self.assertEqual(target.read_text().strip(), f"{session}\t{self.repo}")
+
     def test_new_branch_and_rediscovery(self):
         checkout = self.repo / ".worktrees/feature/topic"
         opened = self.pick("worktrees", "project", "[new branch]", stdin="feature/topic\n")
