@@ -37,6 +37,15 @@ in
     ${pkgs.fish}/bin/fish --no-execute ${cfg.xdg.configFile."fish/config.fish".source}
     touch "$out"
   '';
+  tmux = pkgs.runCommand "dotfiles-tmux-pickers" {
+    nativeBuildInputs = [ pkgs.bash pkgs.git pkgs.python3 pkgs.tmux ];
+  } ''
+    mkdir tests nix
+    cp ${./tmux.py} nix/tmux.py
+    cp ${../tests/tmux.py} tests/tmux.py
+    python3 tests/tmux.py
+    touch "$out"
+  '';
 }
 // pkgs.lib.optionalAttrs (cfg.dotfiles.buildkite.credentialStorePath != null) {
   buildkite = pkgs.runCommand "dotfiles-buildkite-persistence" { } ''

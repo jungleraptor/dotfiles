@@ -5,6 +5,8 @@
   programs.git = {
     enable = true;
     lfs.enable = true;
+    # Keep tmux-worktrees checkouts out of the parent repository's status.
+    ignores = [ "/.worktrees/" ];
     settings = {
       user = {
         name = "Isaac Torres";

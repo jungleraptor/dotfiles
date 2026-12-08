@@ -4,7 +4,26 @@
   pkgs,
   ...
 }:
+let
+  tools = lib.makeBinPath [
+    config.programs.tmux.package
+    config.programs.fzf.package
+  ];
+  picker =
+    mode:
+    pkgs.writeShellScriptBin "tmux-${mode}" ''
+      # Match the managed tmux server even in a plain SSH shell. Keep the
+      # machine's Git wrappers ahead of the fallback Git executable.
+      export PATH="${tools}:$PATH:${config.programs.git.package}/bin"
+      exec ${lib.getExe pkgs.python3} ${../tmux.py} ${mode} "$@"
+    '';
+in
 {
+  home.packages = map picker [
+    "sessionizer"
+    "worktrees"
+  ];
+
   programs.tmux = {
     enable = true;
     sensibleOnTop = false;

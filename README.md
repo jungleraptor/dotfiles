@@ -14,12 +14,35 @@ relay on the MacBook. After a pod restart, keep the Mac online and run
 `brix-recover` from Fish. [Brix recovery](INSTALL.md#recovering-a-brix-pod)
 requires the Mac relay even when the local cache survived.
 
+## tmux projects and worktrees
+
+Press `Ctrl-a`, then one of these keys. Both pickers also run directly from a
+shell. Press `Esc` to cancel.
+
+| Key | Command | Action |
+| --- | --- | --- |
+| `s` | Built into tmux | Switch among running sessions. |
+| `f` | `tmux-sessionizer` | Search running sessions, top-level directories in `~/code`, and their Git worktrees. |
+| `w` | `tmux-worktrees` | Pick a repository and a local branch, or create a branch from that repository's current HEAD. |
+
+Use `w` to start work on a branch, then `f` to jump back to it. Both commands
+reuse a session by its starting directory. If you close the session, the checkout
+stays on disk and either command can open a fresh session there.
+
+For example, creating `feature/theme` in `dotfiles` opens the session
+`dotfiles(feature/theme)` in `~/code/dotfiles/.worktrees/feature/theme`.
+Home Manager ignores `/.worktrees/` in your personal Git ignore file. Both
+pickers use `git worktree list` to find existing checkouts wherever they live.
+
+After `just switch`, press `Ctrl-a r` in an existing tmux server to reload the bindings.
+
 ## Configuration map
 
 - `flake.nix` / `flake.lock`: pinned Home Manager, Nixpkgs, and editor dependencies.
 - `home.nix`: shared modules and migration checks.
 - `nix/profiles/`: account, packages, paths, and other settings specific to each machine.
 - `nix/modules/`: Fish, Starship, direnv, fzf, Git, tmux, and Neovim configuration.
+- [`codex/AGENTS.md`](codex/AGENTS.md) supplies [personal Codex instructions on Brix](INSTALL.md#codex-instructions-on-brix).
 - `nvim/init.vim`: editor settings and mappings. Both `vim` and `nvim` start Neovim.
 - `bootstrap` installs or reuses Nix and activates the profile. Use `nix/install` for Nix alone.
 - `tests/neovim.lua` / `nix/checks.nix`: checks that run without activating a profile.

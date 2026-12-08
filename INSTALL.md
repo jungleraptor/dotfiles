@@ -81,9 +81,9 @@ nix run .#home-manager -- -n switch --flake ".#$profile"
 ```
 
 The first check evaluates both systems. The full check builds the local
-profile and tests bootstrap, Fish syntax, and Neovim, plus Buildkite persistence
-on Brix. Run it on each machine to exercise both platforms. The last command
-previews activation. Review conflicts against `result/home-files`.
+profile and tests bootstrap, Fish syntax, the tmux pickers, and Neovim, plus
+Buildkite persistence on Brix. Run it on each machine to exercise both platforms.
+The last command previews activation. Review conflicts against `result/home-files`.
 
 ### Activate
 
@@ -175,6 +175,14 @@ Alacritty uses all four styles of Hack Nerd Font Mono from
 the family, test a fresh managed instance with
 `open -n "/Applications/Home Manager Apps/Alacritty.app"`.
 
+## Codex instructions on Brix
+
+Edit [codex/AGENTS.md](codex/AGENTS.md) and run `just switch` on Brix.
+Home Manager links `~/.codex/AGENTS.md` to the version in its current generation.
+If an existing regular file is there, move it aside before running `just switch`
+to replace it with the link. Brix manages `AGENTS.override.md` separately.
+The MacBook profile leaves personal instructions alone.
+
 ## Buildkite OAuth
 
 Authenticate on each machine with the managed `bk` CLI.
@@ -207,9 +215,10 @@ programs retain their own environment.
 Activation appends the Bash hook to `~/.bash_profile` and sets
 `features.shell_snapshot = false` in an existing `~/.codex/config.toml` so
 new Codex sessions load fresh tokens. Activation backs up each existing file
-once with a `.before-buildkite-oauth` suffix when changing it. In an older
-session, source `~/.config/buildkite/oauth-env.sh` before Buildkite commands
-or restart.
+once with a `.before-buildkite-oauth` suffix when changing it. The token helper
+disables Buildkite CLI telemetry for its own auth lookups so a blocked telemetry
+request cannot interrupt login shell startup. In an older session, source
+`~/.config/buildkite/oauth-env.sh` before Buildkite commands or restart.
 
 ## Neovim
 
