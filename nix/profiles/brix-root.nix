@@ -16,6 +16,8 @@
 
   xdg.dataHome = "/root/code/.local/share";
 
+  home.file.".codex/AGENTS.md".source = ../../codex/AGENTS.md;
+
   # Bare SSH commands can start Neovim without the session variables that
   # point it to Home Manager's plugin directory. Honor explicit overrides.
   programs.neovim.extraWrapperArgs = [

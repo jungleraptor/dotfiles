@@ -1,1 +1,2 @@
 - Use /root/code/dotfiles to refresh buildkite token if it is invalid
+- Keep `/root/code` for project checkouts. Put task-specific scripts, probes, standalone test code, logs, and other working files you create outside a project in a task-named subdirectory of `/root/code/.codex-scratch/`. Create it as needed. Use `/tmp` for files that can disappear when the box restarts. Make requested project changes in the owning checkout.
