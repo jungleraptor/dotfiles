@@ -19,6 +19,13 @@
   home.file."Library/Preferences/clangd/config.yaml".source = ../../clangd.yaml;
   xdg.configFile."alacritty/alacritty.toml".source = ../../alacritty.toml;
 
+  xdg.configFile."zsh/tw-ssh.zsh".text = ''
+    if [[ ":$PATH:" != *":$HOME/.nix-profile/bin:"* ]]; then
+      path+=("$HOME/.nix-profile/bin")
+    fi
+    alias ts=tw-ssh
+  '';
+
   programs.fish.shellInit = ''
     # Match the OpenAI login environment without globally activating its venv.
     fish_add_path -gPm \

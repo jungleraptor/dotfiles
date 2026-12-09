@@ -24,12 +24,22 @@ let
       export TMUX_WORKTREE_PROJECTS=${lib.escapeShellArg (builtins.toJSON worktreeProjects)}
       exec ${lib.getExe pkgs.python3} ${../tmux.py} ${mode} "$@"
     '';
+  twSsh = pkgs.writeShellApplication {
+    name = "tw-ssh";
+    runtimeInputs = [
+      config.programs.fzf.package
+      pkgs.coreutils
+    ];
+    text = builtins.readFile ../tw-ssh.sh;
+  };
 in
 {
-  home.packages = map picker [
+  home.packages = [ twSsh ] ++ map picker [
     "sessionizer"
     "worktrees"
   ];
+
+  programs.fish.shellAliases.ts = "tw-ssh";
 
   programs.tmux = {
     enable = true;

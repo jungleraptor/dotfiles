@@ -64,6 +64,22 @@ The key is the directory name under `~/code`. Both settings are optional.
 - `nested = true` puts the checkout in `.worktrees/<branch>/<project>`,
   leaving room for sibling repositories. The default is `.worktrees/<branch>`.
 
+## Remote tmux sessions
+
+Run `ts` in Fish to pick a running session on `codex-dev`. Run `ts list`
+to print the names, or `ts 'session name'` to attach directly. Pass
+`--host user@server` to use another host. On `codex-dev`, detach with
+`Ctrl-a d`.
+
+On the Mac, source the Home Manager snippet from your existing `~/.zshrc`
+to use the same alias in Zsh.
+
+```zsh
+tw_ssh_config="${XDG_CONFIG_HOME:-$HOME/.config}/zsh/tw-ssh.zsh"
+[[ ! -r "$tw_ssh_config" ]] || source "$tw_ssh_config"
+unset tw_ssh_config
+```
+
 ## Configuration map
 
 - `flake.nix` / `flake.lock`: pinned Home Manager, Nixpkgs, and editor dependencies.
