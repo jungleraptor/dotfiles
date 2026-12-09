@@ -61,9 +61,7 @@ in
           set -g @dracula-show-powerline true
           set -g @dracula-show-flags true
           set -g @dracula-show-left-icon session
-          set -g @dracula-show-location false
-          set -g @dracula-show-weather false
-          set -g @dracula-show-battery false
+          set -g @dracula-plugins "none"
           set -g status-position top
         '';
       }
@@ -72,6 +70,10 @@ in
         extraConfig = "set -g @yank_selection_mouse 'clipboard'";
       }
     ];
+    # Show the tmux server's hostname in place of Dracula's status widgets.
+    extraConfig = ''
+      set -g status-right '#[fg=#bd93f9,bg=#44475a]#[fg=#282a36,bg=#bd93f9] #h '
+    '';
   };
   home.file.".tmux.conf".text = config.xdg.configFile."tmux/tmux.conf".text;
   xdg.configFile."tmux/tmux.conf" = {
