@@ -12,7 +12,13 @@
     ripgrep
   ];
   home.sessionPath = [ "${config.home.homeDirectory}/.local/bin" ];
-  programs.tuicr.enable = true;
+  programs.tuicr = {
+    enable = true;
+    settings = {
+      backend = "cli";
+      appearance = "dark";
+    };
+  };
   programs.fish = {
     enable = true;
     shellInit = lib.mkBefore ''
