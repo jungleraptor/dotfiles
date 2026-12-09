@@ -40,7 +40,10 @@ in
     "worktrees"
   ];
 
-  programs.fish.shellAliases.ts = "tw-ssh";
+  programs.fish.shellAliases = {
+    th = "tw-ssh --local";
+    ts = "tw-ssh";
+  };
 
   programs.tmux = {
     enable = true;

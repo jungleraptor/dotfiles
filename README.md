@@ -66,10 +66,10 @@ The key is the directory name under `~/code`. Both settings are optional.
 
 ## Local and remote tmux sessions
 
-Run `th` on the MacBook to pick a running local session, `th list` to print
-the names, or `th 'session name'` to open a session by name. The alias runs
-`tw-ssh --local`. It attaches from a plain shell and switches sessions from
-inside tmux.
+Run `th` in Fish on the MacBook or Brix to pick a running local session,
+`th list` to print the names, or `th 'session name'` to open a session by name.
+The alias runs `tw-ssh --local`. It attaches from a plain shell and switches
+sessions from inside tmux.
 
 Run `ts` in Fish to pick a running session on `codex-dev`. Run `ts list`
 to print the names, or `ts 'session name'` to attach directly. Pass
