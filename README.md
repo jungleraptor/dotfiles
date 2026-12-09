@@ -64,7 +64,12 @@ The key is the directory name under `~/code`. Both settings are optional.
 - `nested = true` puts the checkout in `.worktrees/<branch>/<project>`,
   leaving room for sibling repositories. The default is `.worktrees/<branch>`.
 
-## Remote tmux sessions
+## Local and remote tmux sessions
+
+Run `th` on the MacBook to pick a running local session, `th list` to print
+the names, or `th 'session name'` to open a session by name. The alias runs
+`tw-ssh --local`. It attaches from a plain shell and switches sessions from
+inside tmux.
 
 Run `ts` in Fish to pick a running session on `codex-dev`. Run `ts list`
 to print the names, or `ts 'session name'` to attach directly. Pass
@@ -72,7 +77,7 @@ to print the names, or `ts 'session name'` to attach directly. Pass
 `Ctrl-a d`.
 
 On the Mac, source the Home Manager snippet from your existing `~/.zshrc`
-to use the same alias in Zsh.
+to use both aliases in Zsh.
 
 ```zsh
 tw_ssh_config="${XDG_CONFIG_HOME:-$HOME/.config}/zsh/tw-ssh.zsh"

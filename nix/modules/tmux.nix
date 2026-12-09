@@ -27,6 +27,7 @@ let
   twSsh = pkgs.writeShellApplication {
     name = "tw-ssh";
     runtimeInputs = [
+      config.programs.tmux.package
       config.programs.fzf.package
       pkgs.coreutils
     ];

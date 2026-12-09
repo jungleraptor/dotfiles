@@ -35,8 +35,10 @@ in
       path+=("$HOME/.nix-profile/bin")
     fi
     alias ts=tw-ssh
+    alias th='tw-ssh --local'
   '';
 
+  programs.fish.shellAliases.th = "tw-ssh --local";
   programs.fish.shellInit = ''
     # Match the OpenAI login environment without globally activating its venv.
     fish_add_path -gPm \
