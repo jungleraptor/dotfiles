@@ -1,4 +1,14 @@
 { lib, pkgs, ... }:
+let
+  codexAlpha = pkgs.writeShellScriptBin "codex" ''
+    cli="/Applications/ChatGPT (Alpha).app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
+    if [[ ! -x "$cli" ]]; then
+      echo "codex: ChatGPT Alpha's bundled CLI was not found at $cli" >&2
+      exit 1
+    fi
+    exec "$cli" "$@"
+  '';
+in
 {
   imports = [ ../modules/ncps-darwin.nix ];
   home.username = "isaact";
@@ -6,6 +16,7 @@
 
   home.packages = lib.mkBefore [
     pkgs.alacritty
+    codexAlpha
     pkgs.nerd-fonts.hack
   ];
   # Copy real app bundles so Spotlight can index them. Keep Home Manager's
