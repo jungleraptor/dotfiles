@@ -26,6 +26,7 @@ shell. Press `Esc` to cancel.
 | `w` | `tmux-worktrees` | Pick a repository and a local branch, or create a branch from that repository's current HEAD. |
 | `F` | `tmux-sessionizer ~/code/dotfiles` | Open or switch to the dotfiles session. |
 | `T` | `tmux-sessionizer ~/code/tigris` | Open or switch to the Tigris session. |
+| `C` | `switch-client -t '=codex:'` | Switch to the running `codex` session. |
 
 Use `w` to start work on a branch, then `f` to jump back to it. Both commands
 reuse a session by its starting directory. If you close the session, the checkout
